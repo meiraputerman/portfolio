@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why the fast carrier never won the quote - a case study</title>
+<style>
+:root { --ink: #1d2433; --muted: #5b6478; --line: #e3e6ec; --bg: #fafbfc; --card: #fff; --accent: #2f5bd3; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+.wrap { max-width: 72rem; margin: 0 auto; padding: 3rem 1.5rem 2rem; }
+.text { max-width: 68ch; }
+h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 .5rem; }
+h2 { font-size: 1.3rem; margin: 2.75rem 0 .75rem; }
+.lede { font-size: 1.15rem; color: var(--muted); margin: 0 0 1.5rem; }
+.tags { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.tags li { font-size: .8rem; padding: .2rem .65rem; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.15rem; }
+.card h3 { font-size: 1rem; margin: 0 0 .35rem; }
+.card p { margin: 0; color: var(--muted); font-size: .94rem; }
+ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
+ol.steps li { counter-increment: s; position: relative; padding-left: 2.4rem; }
+ol.steps li::before { content: counter(s); position: absolute; left: 0; top: .1rem; width: 1.7rem; height: 1.7rem; border-radius: 50%;
+  background: var(--accent); color: #fff; font-size: .85rem; font-weight: 600; display: grid; place-items: center; }
+.demo-note { background: #eef3ff; border: 1px solid #cdd9fb; border-radius: 10px; padding: .75rem 1rem; margin: 0 0 1rem; font-size: .94rem; }
+.frame { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+iframe { display: block; width: 100%; height: 1600px; border: 0; }
+footer { color: var(--muted); font-size: .85rem; margin-top: 2rem; }
+</style>
+</head>
+<body>
+<main class="wrap">
+<div class="text">
+<h1>Why the fast carrier never won the quote</h1>
+<p class="lede">A case study from my work as a solutions architect: a large retailer's express-delivery checkout, two courier carriers, and three questions that turned out to share one answer.</p>
+<ul class="tags"><li>Investigation</li><li>Logs + SQL</li><li>Claude Code</li><li>Client reporting</li><li>Last-mile delivery</li></ul>
+<p>At checkout, the retailer asks the delivery platform for a quote from every nearby store. The platform asks each carrier for a price and an arrival time, and must answer within a hard time limit. The customer sees the fastest option. The client and both carriers are unnamed here, and figures are rounded.</p>
+</div>
+
+<h2>Question 1: why are some quotes too slow?</h2>
+<div class="text">
+<p>A share of quote requests missed the client's time limit, and nobody could say which part of the request was slow. I split every request into its stages from the service logs and measured each one.</p>
+<ul>
+<li>The carriers used most of the time budget, but the platform's own steps before the carrier call ran past their share under load.</li>
+<li>A simulation per request showed the best cut-off for waiting on carriers, before and after the client raised its limit. The cut-off was later set to that value, and carriers answered in time on about 99% of requests.</li>
+<li>Sudden bad minutes traced back to load tests run by the client's staging account against production, and to a service that stopped scaling. Both were raised with the people who could fix them.</li>
+</ul>
+</div>
+
+<h2>Question 2: why does one carrier never win?</h2>
+<div class="text">
+<p>One carrier won almost every express order. The other was cheaper to run and, in real deliveries, actually drove faster. Pairing both quotes on every checkout showed why: the second carrier's quoted arrival was about 45 to 50 minutes later on nearly every request.</p>
+<ul>
+<li>The gap came from the carrier's own estimate of the drive, not from the platform's settings. A configuration change that removed the platform's deadlines made no difference to the quotes, which proved where the lever was.</li>
+<li>Along the way I found the platform had been saving its own deadline, echoed back by the carrier, as the carrier's "ETA". ETA accuracy reports had been measuring the platform against itself. Two enhancement requests followed.</li>
+<li>When the carrier announced a fix, I checked it on matched days and the same stores. A headline drop turned out to be new stores joining, not a change in the estimate.</li>
+</ul>
+</div>
+
+<h2>Question 3: how accurate are the quotes customers see?</h2>
+<div class="text">
+<p>I matched every quoted order to the exact quote the customer was shown and compared it with what happened.</p>
+<ul>
+<li>The winning carrier's "pickup time" was just the pickup time the platform asked for, not a driver estimate, so it could not be judged as one.</li>
+<li>Only about a third of orders arrived by the quoted time, yet most still arrived inside the customer's delivery window.</li>
+<li>The biggest delay sat before the carrier: orders waited for the store to mark them ready. A what-if on dispatching sooner showed on-time to quote rising from about 40% to about 60%.</li>
+</ul>
+</div>
+
+<h2>What I delivered</h2>
+<div class="grid">
+  <div class="card"><h3>Client pages</h3><p>A quote-accuracy report and an executive scorecard the client's manager presented to their leadership.</p></div>
+  <div class="card"><h3>Engineering pages</h3><p>Stage-by-stage latency findings with charts, used to set the carrier cut-off and scaling.</p></div>
+  <div class="card"><h3>Rerunnable runbooks</h3><p>Every analysis saved as scripts and a README, regression-checked to rebuild the published page exactly.</p></div>
+  <div class="card"><h3>Dashboards as skills</h3><p>The recurring views became Claude skills, so anyone on the team can refresh them for a new date range.</p></div>
+</div>
+
+<h2>How I work</h2>
+<div class="grid">
+  <div class="card"><h3>Two sources for every claim</h3><p>Logs checked against the data warehouse, and the reverse, before a number goes on a page.</p></div>
+  <div class="card"><h3>Like for like</h3><p>Same weekday, same stores, same hours. When the store count changes, compare only the stores in both.</p></div>
+  <div class="card"><h3>Say how sure</h3><p>Each finding carries a confidence level, and a disproving check comes before the conclusion.</p></div>
+  <div class="card"><h3>Find the lever</h3><p>Separate what the platform controls from what a carrier or the client controls, so each ask goes to the right owner.</p></div>
+</div>
+</main>
+<footer>Built by Meira Puterman with Claude.</footer>
+</div>
+
+</body>
+</html>

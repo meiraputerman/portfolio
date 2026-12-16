@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meira Puterman - Portfolio</title>
+<meta name="claude:search" content="A portfolio landing page linking a delivery case study and ten interactive dashboards, reports and tools. Cards grouped by delivery performance, cancellations, account management and personal productivity each give the problem and the result. Clean white cards on a light ground.">
+<meta name="description" content="Investigations, dashboards and Claude skills for last-mile delivery and customer success, by Meira Puterman.">
+<style>
+:root { --ink: #1d2433; --muted: #5b6478; --line: #e3e6ec; --bg: #fafbfc; --card: #fff; --accent: #2f5bd3; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+.wrap { max-width: 72rem; margin: 0 auto; padding: 3rem 1.5rem 2rem; }
+.text { max-width: 68ch; }
+h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 .5rem; }
+h2 { font-size: 1.3rem; margin: 2.75rem 0 .75rem; }
+.lede { font-size: 1.15rem; color: var(--muted); margin: 0 0 1.5rem; }
+.tags { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .75rem; padding: 0; list-style: none; }
+.tags li { font-size: .8rem; padding: .2rem .65rem; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.15rem; }
+.card h3 { font-size: 1rem; margin: 0 0 .35rem; }
+.card p { margin: 0; color: var(--muted); font-size: .94rem; }
+.work { display: flex; flex-direction: column; color: inherit; text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+.work:hover, .work:focus-visible { border-color: var(--accent); box-shadow: 0 2px 10px rgba(47, 91, 211, .12); outline: none; }
+.work h3 { font-size: 1.05rem; margin-bottom: .6rem; }
+.work dl { margin: 0 0 .9rem; font-size: .94rem; }
+.work dt { font-size: .75rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink); }
+.work dd { margin: 0 0 .5rem; color: var(--muted); }
+.work .tags { margin-top: auto; }
+.open { color: var(--accent); font-weight: 600; font-size: .9rem; }
+.feature { padding: 1.5rem 1.6rem; border-color: #cdd9fb; background: #fdfdff; }
+.feature h3 { font-size: 1.35rem; margin-bottom: .5rem; }
+.feature ul { margin: .25rem 0 1rem; padding-left: 1.2rem; color: var(--ink); max-width: 68ch; }
+.feature ul li { margin-bottom: .3rem; }
+.kicker { font-size: .78rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); margin: 0 0 .35rem; }
+.group-intro { color: var(--muted); margin: -.25rem 0 1rem; max-width: 68ch; }
+.demo-note { background: #eef3ff; border: 1px solid #cdd9fb; border-radius: 10px; padding: .75rem 1rem; margin: 0 0 1rem; font-size: .94rem; max-width: 68ch; }
+.contact { margin: 0 0 1.25rem; }
+.contact a { color: var(--accent); font-weight: 600; }
+footer { color: var(--muted); font-size: .85rem; margin-top: 3rem; }
+</style>
+</head>
+<body>
+<main class="wrap">
+
+<div class="text">
+<h1>Meira Puterman</h1>
+<p class="lede">Solution Architect with a customer success background. I find out why delivery systems behave the way they do, and turn the answers into client-ready reports and dashboards anyone on the team can rerun.</p>
+<p class="contact"><a href="https://www.linkedin.com/in/meiraputerman/">Contact me on LinkedIn</a></p>
+<ul class="tags"><li>Investigation</li><li>Presto SQL</li><li>Python / pandas</li><li>Log analytics</li><li>Claude Code and skills</li><li>Client reporting</li><li>Last-mile delivery</li></ul>
+<p class="demo-note">Every page here is a working demo. Clients are unnamed and all data is invented, so you can click, filter and sort freely.</p>
+</div>
+
+<h2>How I work</h2>
+<div class="grid">
+  <div class="card"><h3>Two sources for every claim</h3><p>Logs checked against the data warehouse, and the reverse, before a number goes on a page.</p></div>
+  <div class="card"><h3>Like for like</h3><p>Same weekday, same stores, same hours. When the store count changes, compare only the stores in both.</p></div>
+  <div class="card"><h3>Say how sure</h3><p>Each finding carries a confidence level, and a disproving check comes before the conclusion.</p></div>
+  <div class="card"><h3>Find the lever</h3><p>Separate what the platform controls from what a carrier or the client controls, so each ask goes to the right owner.</p></div>
+</div>
+
+<h2>Case study</h2>
+<a class="card work feature" href="case-study-fast-carrier.html">
+  <p class="kicker">Start here</p>
+  <h3>Why the fast carrier never won the quote</h3>
+  <p>A large retailer's express-delivery checkout, two courier carriers, and three questions that turned out to share one answer.</p>
+  <ul>
+    <li>Split every quote request into stages from the service logs. The carrier cut-off was set to the value my simulation found, and carriers answered in time on about 99% of requests.</li>
+    <li>Found that ETA accuracy reports had been measuring the platform against itself, which led to two enhancement requests.</li>
+    <li>Showed the biggest delay sat before the carrier: a what-if on dispatching sooner raised on-time to quote from about 40% to about 60%.</li>
+  </ul>
+  <ul class="tags"><li>Investigation</li><li>Logs + SQL</li><li>Claude Code</li><li>Client reporting</li></ul>
+  <span class="open">Read the case study</span>
+</a>
+
+<h2>Delivery performance</h2>
+<p class="group-intro">How fast are deliveries, where is the time lost, and which carrier is responsible?</p>
+<div class="grid">
+  <a class="card work" href="get-quote.html">
+    <h3>Get Quote Dashboard</h3>
+    <dl>
+      <dt>Problem</dt><dd>In a quote-first delivery service, problems hide at every step: a slow carrier dropped, a slow platform, an order bounced between carriers.</dd>
+      <dt>Result</dt><dd>One client-ready page from first quote to the customer's door, rerun for any date range in one request.</dd>
+    </dl>
+    <ul class="tags"><li>Python</li><li>Presto SQL</li><li>Log analytics</li></ul>
+    <span class="open">Open the dashboard</span>
+  </a>
+  <a class="card work" href="carrier-performance.html">
+    <h3>Carrier Performance Dashboard</h3>
+    <dl>
+      <dt>Problem</dt><dd>Retailers using several carriers need to know which one is fast, where time is lost, and why orders miss the promise.</dd>
+      <dt>Result</dt><dd>One request produces an interactive dashboard and a weekly client email built from the same numbers.</dd>
+    </dl>
+    <ul class="tags"><li>Python</li><li>Presto SQL</li><li>HTML/JS</li></ul>
+    <span class="open">Open the dashboard</span>
+  </a>
+  <a class="card work" href="asap-sla.html">
+    <h3>ASAP Delivery SLA Dashboard</h3>
+    <dl>
+      <dt>Problem</dt><dd>The share of on-demand orders delivered within one, two and three hours is the headline number in every business review.</dd>
+      <dt>Result</dt><dd>SLA by carrier, market and store, republished to the same link so the client's bookmark always shows the latest numbers.</dd>
+    </dl>
+    <ul class="tags"><li>Python / pandas</li><li>Presto SQL</li><li>HTML/JS</li></ul>
+    <span class="open">Open the dashboard</span>
+  </a>
+  <a class="card work" href="asap-performance.html">
+    <h3>ASAP Delivery Performance Analysis</h3>
+    <dl>
+      <dt>Problem</dt><dd>An on-time percentage says whether a promise was kept, not why it was missed.</dd>
+      <dt>Result</dt><dd>Every delivery split into stages and compared by carrier, market and store, plus how many minutes to add to each carrier's ETA.</dd>
+    </dl>
+    <ul class="tags"><li>Python / pandas</li><li>Presto SQL</li><li>HTML/JS</li></ul>
+    <span class="open">Open the report</span>
+  </a>
+</div>
+
+<h2>Cancellations</h2>
+<p class="group-intro">Why are orders cancelled, by whom, and which ones cost a trip back?</p>
+<div class="grid">
+  <a class="card work" href="cancellations.html">
+    <h3>Cancellations Dashboard</h3>
+    <dl>
+      <dt>Problem</dt><dd>Cancelled before pickup, an order is a lost booking. Cancelled after, it is a failed delivery plus a trip back.</dd>
+      <dt>Result</dt><dd>Reasons, sources, and the hubs and carriers behind them in one weekly dashboard, with no manual export.</dd>
+    </dl>
+    <ul class="tags"><li>Presto SQL</li><li>Python</li><li>HTML/JS</li></ul>
+    <span class="open">Open the dashboard</span>
+  </a>
+</div>
+
+<h2>Account management and cleanup</h2>
+<p class="group-intro">What is the real state of an account, what should engineering fix first, and what can be removed?</p>
+<div class="grid">
+  <a class="card work" href="client-account.html">
+    <h3>Client Account Dashboard</h3>
+    <dl>
+      <dt>Problem</dt><dd>An enterprise account's real state is spread across eight systems, and they often disagree.</dd>
+      <dt>Result</dt><dd>One page per client that resolves the contradictions, cites evidence for every claim, and opens with what changed.</dd>
+    </dl>
+    <ul class="tags"><li>Parallel agents</li><li>Salesforce</li><li>Jira</li><li>Slack</li></ul>
+    <span class="open">Open the dashboard</span>
+  </a>
+  <a class="card work" href="cs-jira.html">
+    <h3>CS Jira Dashboard</h3>
+    <dl>
+      <dt>Problem</dt><dd>Product wants one ordered list of customer asks, but each Customer Success Manager knows only their own accounts.</dd>
+      <dt>Result</dt><dd>Each CSM ranks and flags per account, and the CS lead builds one combined priority list for engineering.</dd>
+    </dl>
+    <ul class="tags"><li>Jira</li><li>HTML/JS</li><li>Shared state</li></ul>
+    <span class="open">Open the dashboard</span>
+  </a>
+  <a class="card work" href="automations-cleanup.html">
+    <h3>Automations Cleanup Report</h3>
+    <dl>
+      <dt>Problem</dt><dd>Client automation rules pile up over the years, and every unused enabled rule adds load and confusion.</dd>
+      <dt>Result</dt><dd>One page and one spreadsheet that answer "which of these can we delete?", with two usage counts that must agree.</dd>
+    </dl>
+    <ul class="tags"><li>Python</li><li>SQL</li><li>Log analytics</li><li>Excel export</li></ul>
+    <span class="open">Open the report</span>
+  </a>
+</div>
+
+<h2>Personal productivity</h2>
+<p class="group-intro">What do I owe this week, and where did my hours go?</p>
+<div class="grid">
+  <a class="card work" href="todo-list.html">
+    <h3>My To-Do List</h3>
+    <dl>
+      <dt>Problem</dt><dd>What someone owes is scattered across tickets, email, Slack, meeting notes and the calendar.</dd>
+      <dt>Result</dt><dd>One private page, refreshed on a schedule, that opens with a written read of the week and keeps every tick, star and note.</dd>
+    </dl>
+    <ul class="tags"><li>Scheduled task</li><li>Jira</li><li>Slack / Teams</li><li>Calendar</li></ul>
+    <span class="open">Open the page</span>
+  </a>
+  <a class="card work" href="harvest-timesheet.html">
+    <h3>Harvest Timesheet</h3>
+    <dl>
+      <dt>Problem</dt><dd>Consultants bill by the hour, and the hours the calendar doesn't explain are scattered across chat and email.</dd>
+      <dt>Result</dt><dd>A drafted week of time entries with the evidence for every estimate, logged only after an explicit go-ahead.</dd>
+    </dl>
+    <ul class="tags"><li>Harvest</li><li>Google Calendar</li><li>Slack / Gmail / Jira</li></ul>
+    <span class="open">See an example run</span>
+  </a>
+</div>
+
+<footer>Built by Meira Puterman with Claude.</footer>
+</main>
+</body>
+</html>

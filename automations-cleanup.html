@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automations Cleanup Report - a Claude skill</title>
+<style>
+:root { --ink: #1d2433; --muted: #5b6478; --line: #e3e6ec; --bg: #fafbfc; --card: #fff; --accent: #2f5bd3; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+.wrap { max-width: 72rem; margin: 0 auto; padding: 3rem 1.5rem 2rem; }
+.text { max-width: 68ch; }
+h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 .5rem; }
+h2 { font-size: 1.3rem; margin: 2.75rem 0 .75rem; }
+.lede { font-size: 1.15rem; color: var(--muted); margin: 0 0 1.5rem; }
+.tags { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.tags li { font-size: .8rem; padding: .2rem .65rem; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.15rem; }
+.card h3 { font-size: 1rem; margin: 0 0 .35rem; }
+.card p { margin: 0; color: var(--muted); font-size: .94rem; }
+ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
+ol.steps li { counter-increment: s; position: relative; padding-left: 2.4rem; }
+ol.steps li::before { content: counter(s); position: absolute; left: 0; top: .1rem; width: 1.7rem; height: 1.7rem; border-radius: 50%;
+  background: var(--accent); color: #fff; font-size: .85rem; font-weight: 600; display: grid; place-items: center; }
+.demo-note { background: #eef3ff; border: 1px solid #cdd9fb; border-radius: 10px; padding: .75rem 1rem; margin: 0 0 1rem; font-size: .94rem; }
+.frame { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+iframe { display: block; width: 100%; height: 1600px; border: 0; }
+footer { color: var(--muted); font-size: .85rem; margin-top: 2rem; }
+</style>
+</head>
+<body>
+<main class="wrap">
+<div class="text">
+<h1>Automations Cleanup Report</h1>
+<p class="lede">A Claude skill I designed and built that audits every automation rule a client has set up, shows which ones are actually used, and sorts them into a cleanup list the client can act on.</p>
+<ul class="tags"><li>Claude skill</li><li>Python</li><li>SQL</li><li>Log analytics</li><li>Excel export</li><li>Delivery operations</li></ul>
+<p>Delivery platforms let each client build their own automation rules: "when an order is created, tag it", "every 15 minutes, move unassigned orders to a backup carrier". Over the years these pile up: test rules, copies, rules for pilots that ended, rules pointing at systems that were retired. Each enabled rule is still checked on every matching event, so the unused ones add load and make the setup hard to understand. This skill gives the client one page and one spreadsheet that answer "which of these can we delete?".</p>
+</div>
+
+<h2>What it shows for each rule</h2>
+<div class="grid">
+  <div class="card"><h3>Who and when</h3><p>Created date and creator, last change and editor, enabled or disabled, and what triggers it.</p></div>
+  <div class="card"><h3>Triggered</h3><p>How often its event or schedule fired and its conditions were checked, from the service logs.</p></div>
+  <div class="card"><h3>Ran</h3><p>How often the conditions matched and the actions really executed, over the log window and over 12 months, plus the last run.</p></div>
+  <div class="card"><h3>A cleanup category</h3><p>Disabled and unused, disabled but used recently, enabled but never matching, or enabled and running.</p></div>
+</div>
+
+<h2>How the skill works</h2>
+<ol class="steps text">
+  <li><strong>Find the client.</strong> Asks for the client and region, never guesses the region (the same ID is a different client elsewhere), and confirms the name in the database.</li>
+  <li><strong>Pull the rules.</strong> One SQL query lists every live rule with its trigger, creator and last editor, and checks there is exactly one trigger per rule.</li>
+  <li><strong>Count usage two ways, in parallel.</strong> "Triggered" from an aggregation over the service logs, and "Ran" from the event history, counting each execution once.</li>
+  <li><strong>Build.</strong> A Python script merges the three sources, assigns each rule its category, and writes the page and a colour-coded spreadsheet with filters for the client to mark up.</li>
+  <li><strong>Cross-check.</strong> For one busy rule, "Ran" must be at or just under "Triggered". A gap of more than a few percent means a query is wrong, and the report stops until it is explained.</li>
+  <li><strong>Report.</strong> Publishes the page and lists the quick wins: enabled rules that never match, rules triggered far more often than they run, and rules switched off recently.</li>
+</ol>
+
+<h2>Design choices</h2>
+<div class="grid">
+  <div class="card"><h3>Worst first</h3><p>Sections run from "safe to delete" to "in use", oldest rule first within each, so the client starts where the value is.</p></div>
+  <div class="card"><h3>Two independent sources</h3><p>Logs and event history are counted separately and must agree, so a wrong query can't slip into a client report.</p></div>
+  <div class="card"><h3>Honest about limits</h3><p>Where history is not stored, the page says "None since" its first date instead of implying "never".</p></div>
+  <div class="card"><h3>A spreadsheet to mark up</h3><p>The same data as an Excel file, so the client can tick off what to delete and send it back.</p></div>
+</div>
+
+<h2>Live demo</h2>
+<p class="demo-note text"><strong>All data below is invented.</strong> "Northwind Grocers", its 36 automation rules, the people and every count were generated to show how the report works. Try the search box.</p>
+</main>
+<div class="wrap" style="padding-top:0">
+<div class="frame"><iframe id="demo" title="Demo automations cleanup report" srcdoc="&lt;title&gt;Northwind Grocers (demo) Automations&lt;/title&gt;
+&lt;link rel=&quot;preconnect&quot; href=&quot;https://fonts.googleapis.com&quot;&gt;
+&lt;link rel=&quot;stylesheet&quot; href=&quot;https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans+Condensed:wght@500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap&quot;&gt;
+&lt;style&gt;
+
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --fg: #1b2230; --muted: #5d6677; --line: #dfe3ea;
+  --accent: #2f5d8a;
+  --c0: #b42318; --c0-bg: #fdecea; --c1: #b54708; --c1-bg: #fef0e2;
+  --c2: #8a6d00; --c2-bg: #fdf6d8; --c3: #1f7a4a; --c3-bg: #e6f4ec;
+  --display: &quot;IBM Plex Sans Condensed&quot;, &quot;Arial Narrow&quot;, system-ui, sans-serif;
+  --body: &quot;IBM Plex Sans&quot;, system-ui, -apple-system, &quot;Segoe UI&quot;, sans-serif;
+  --mono: &quot;IBM Plex Mono&quot;, ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme=&quot;light&quot;]) {
+  --bg: #12161d; --surface: #1a1f28; --fg: #e4e8ef; --muted: #9aa3b2; --line: #2c3340;
+  --accent: #8fb6dd;
+  --c0: #f2877c; --c0-bg: #3a1d1b; --c1: #f0a86a; --c1-bg: #3a2717;
+  --c2: #e2c45a; --c2-bg: #33301a; --c3: #6fcf97; --c3-bg: #173024; color-scheme: dark; } }
+:root[data-theme=&quot;dark&quot;] {
+  --bg: #12161d; --surface: #1a1f28; --fg: #e4e8ef; --muted: #9aa3b2; --line: #2c3340;
+  --accent: #8fb6dd;
+  --c0: #f2877c; --c0-bg: #3a1d1b; --c1: #f0a86a; --c1-bg: #3a2717;
+  --c2: #e2c45a; --c2-bg: #33301a; --c3: #6fcf97; --c3-bg: #173024; color-scheme: dark; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.5 var(--body); }
+.wrap { max-width: 76rem; margin: 0 auto; padding-inline: 16px; padding-block: 2rem 4rem; display: grid; gap: 1.75rem; }
+header { display: grid; gap: .4rem; }
+.eyebrow { font: 500 .78rem/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+h1 { font: 600 2rem/1.15 var(--display); margin: 0; text-wrap: balance; }
+.lede { margin: 0; color: var(--muted); max-width: 68ch; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .75rem; }
+.tile { all: unset; cursor: pointer; display: grid; gap: .25rem; padding: .9rem 1rem; border-radius: 6px;
+  background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--c); }
+.tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tile b { font: 600 1.9rem/1 var(--display); color: var(--c); font-variant-numeric: tabular-nums; }
+.tile span { font-size: .9rem; color: var(--muted); }
+.tools { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+.tools input { flex: 1 1 18rem; min-width: 0; font: inherit; padding: .55rem .75rem; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+.tools input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tools small { color: var(--muted); }
+section { display: grid; gap: .6rem; scroll-margin-top: 1rem; }
+section h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: .6rem; margin: 0; font: 600 1.3rem/1.2 var(--display); }
+section h2 .count { font: 500 .85rem/1 var(--mono); padding: .25rem .5rem; border-radius: 99px; background: var(--cbg); color: var(--c); }
+section &gt; p { margin: 0; color: var(--muted); max-width: 68ch; }
+.scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--c); border-radius: 6px; }
+table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+th, td { padding: .5rem .7rem; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font: 500 .72rem/1.3 var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.d { white-space: nowrap; font-variant-numeric: tabular-nums; }
+td.d .who { white-space: normal; min-width: 7rem; font-size: .78rem; color: var(--muted); }
+.name { min-width: 13rem; }
+.name b { font-weight: 500; }
+.id, .trig { font: .78rem/1.4 var(--mono); color: var(--muted); }
+.trig { min-width: 8rem; }
+.pill { font: 500 .72rem/1 var(--mono); padding: .2rem .45rem; border-radius: 99px; border: 1px solid currentColor; white-space: nowrap; }
+.on { color: var(--c3); } .off { color: var(--muted); }
+.none { color: var(--muted); font-style: italic; }
+.zero { color: var(--muted); }
+.empty { padding: .9rem; color: var(--muted); }
+footer { color: var(--muted); font-size: .85rem; max-width: 68ch; display: grid; gap: .4rem; }
+footer p { margin: 0; }
+&lt;/style&gt;
+
+&lt;div class=&quot;wrap&quot;&gt;
+  &lt;header&gt;
+    &lt;div class=&quot;eyebrow&quot; id=&quot;meta&quot;&gt;&lt;/div&gt;
+    &lt;h1 id=&quot;h1&quot;&gt;&lt;/h1&gt;
+    &lt;p class=&quot;lede&quot; id=&quot;lede&quot;&gt;&lt;/p&gt;
+  &lt;/header&gt;
+  &lt;nav class=&quot;tiles&quot; id=&quot;tiles&quot; aria-label=&quot;Categories&quot;&gt;&lt;/nav&gt;
+  &lt;div class=&quot;tools&quot;&gt;
+    &lt;input id=&quot;q&quot; type=&quot;search&quot; placeholder=&quot;Filter by Automation, ID, trigger or person&quot; aria-label=&quot;Filter Automations&quot;&gt;
+    &lt;small id=&quot;shown&quot;&gt;&lt;/small&gt;
+  &lt;/div&gt;
+  &lt;div id=&quot;sections&quot; style=&quot;display:grid;gap:2rem&quot;&gt;&lt;/div&gt;
+  &lt;footer id=&quot;foot&quot;&gt;&lt;/footer&gt;
+&lt;/div&gt;
+
+&lt;script&gt;
+const DATA = {&quot;merchant_name&quot;: &quot;Northwind Grocers (demo)&quot;, &quot;merchant_id&quot;: 1000, &quot;env&quot;: &quot;demo&quot;, &quot;built&quot;: &quot;2026-12-08&quot;, &quot;window_start&quot;: &quot;2026-10-12&quot;, &quot;presto_start&quot;: &quot;2025-12-08&quot;, &quot;rows&quot;: [{&quot;flag&quot;: &quot;Disabled - no runs in 12 months&quot;, &quot;title&quot;: &quot;Black Friday surge routing&quot;, &quot;id&quot;: 2147, &quot;status&quot;: &quot;Disabled&quot;, &quot;trigger&quot;: &quot;Order created&quot;, &quot;created&quot;: &quot;2022-11-19&quot;, &quot;created_by&quot;: &quot;Not recorded&quot;, &quot;changed&quot;: &quot;2024-05-03&quot;, &quot;changed_by&quot;: &quot;Jordan Blake&quot;, &quot;triggered&quot;: 0, &quot;runs_window&quot;: 0, &quot;runs_12m&quot;: 0, &quot;last_run&quot;: &quot;None since 2025-12-08&quot;}, {&quot;flag&quot;: &quot;Disabled - no runs in 12 months&quot;, &quot;title&quot;: &quot;Copy of Send ETA text (old)&quot;, &quot;id&quot;: 2161, &quot;status&quot;: &quot;Disabled&quot;, &quot;trigger&quot;: &quot;Driver assigned&quot;, &quot;created&quot;: &quot;2024-03-31&quot;, &quot;created_by&quot;: &quot;Priya Shah&quot;, &quot;changed&quot;: &quot;2025-05-19&quot;, &quot;changed_by&quot;: &quot;Priya Shah&quot;, &quot;triggered&quot;: 0, &quot;runs_window&quot;: 0, &quot;runs_12m&quot;: 0, &quot;last_run&quot;: &quot;None since 2025-12-08&quot;}, {&quot;flag&quot;: &quot;Disabled - no runs in 12 months&quot;, &quot;title&quot;: &quot;Test - do not use&quot;, &quot;id&quot;: 2105, &quot;status&quot;: &quot;Disabled&quot;, &quot;trigger&quot;: &quot;Order created&quot;, &quot;created&quot;: &quot;2024-09-20&quot;, &quot;created_by&quot;: &quot;Priya Shah&quot;, &quot;changed&quot;: &quot;2025-12-20&quot;, &quot;changed_by&quot;: &quot;Alex Morgan&quot;, &quot;triggered&quot;: 0, &quot;runs_window&quot;: 0, &quot;runs_12m&quot;: 0, &quot;last_run&quot;: &quot;None since 2025-12-08&quot;}, {&quot;flag&quot;: &quot;Disabled - no runs in 12 months&quot;, &quot;title&quot;: &quot;Email receipt on delivery&quot;, &quot;id&quot;: 2007, &quot;status&quot;: &quot;Disabled&quot;, &quot;trigger&quot;: &quot;Order status changed&quot;, &quot;created&quot;: &quot;2025-11-09&quot;, &quot;created_by&quot;: &quot;Support team&quot;, &quot;changed&quot;: &quot;2026-05-18&quot;, &quot;changed_by&quot;: &quot;Support team&quot;, &quot;triggered&quot;: 0, &quot;runs_window&quot;: 0, &quot;runs_12m&quot;: 0, &quot;last_run&quot;: &quot;None since 2025-12-08&quot;}, {&quot;flag&quot;: &quot;Disabled - no runs in 12 months&quot;, &quot;title&quot;: &quot;Old webhook to retired ERP&quot;, &quot;id&quot;: 2224, &quot;status&quot;: &quot;Disabled&quot;, &quot;trigger&quot;: &quot;Order status changed&quot;, &quot;created&quot;: &quot;2026-01-05&quot;, &quot;created_by&quot;: &quot;Not recorded&quot;, &quot;changed&quot;: &quot;2026-05-11&quot;, &quot;changed_by&quot;: &quot;Alex Morgan&quot;, &quot;triggered&quot;: 0, &quot;runs_window&quot;: 0, &quot;runs_12m&quot;: 0, &quot;last_run&quot;: &quot;None since 2025-12-08&quot;}, {&quot;flag&quot;: &quot;Disabled - no runs in 12 months&quot;, &quot;title&quot;: &quot;Pause carrier B in storms&quot;, &quot;id&quot;: 2210, &quot;status&quot;: &quot;Disabled&quot;, &quot;trigger&quot;: &quot;Scheduled (every 15 min)&quot;, &quot;created&quot;: &quot;2026-05-04&quot;, &quot;created_by&quot;: &quot;Alex Morgan&quot;, &quot;changed&quot;: &quot;2026-12-08&quot;, &quot;changed_by&quot;: &quot;Jordan Blake&quot;, &quot;triggered&quot;: 0, &quot;runs_window&quot;: 0, &quot;runs_12m&quot;: 0, &quot;last_run&quot;: &quot;None since 2025-12-08&quot;}, {&quot;flag&quot;: &quot;Disabled - ran in last 12 months&quot;, &quot;title&quot;: &quot;Holiday hours override (2024)&quot;, &quot;id&quot;: 2091, &quot;status&quot;: &quot;Disabled&quot;, &quot;trigger&quot;: &quot;Order created&quot;, &quot;created&quot;: &quot;2023-11-09&quot;, &quot;created_by&quot;: &quot;Priya Shah&quot;, &quot;changed&quot;: &quot;2026-01-22&quot;, &quot;changed_by&quot;: &quot;Priya Shah&quot;, &quot;triggered&quot;: 0, &quot;runs_window&quot;: 0, &quot;runs_12m&quot;: 2955, &quot;last_run&quot;: &quot;2026-01-22&quot;}, {&quot;flag&quot;: &quot;Disabled - ran in last 12 months&quot;, &quot;title&quot;: &quot;Pilot: contactless delivery tag&quot;, &quot;id&quot;: 2112, &quot;status&quot;: &quot;Disabled&quot;, &quot;trigger&quot;: &quot;Order created&quot;, &quot;created&quot;: &quot;2024-06-11&quot;, &quot;created_by&quot;: &quot;Jordan Blake&quot;, &quot;changed&quot;: &quot;2025-12-27&quot;, &quot;changed_by&quot;: &quot;Sam Lee&quot;, &quot;triggered&quot;: 0, &quot;runs_window&quot;: 0, &quot;runs_12m&quot;: 148, &quot;last_run&quot;: &quot;2025-12-27&quot;}, {&quot;flag&quot;: &quot;Disabled - ran in last 12 months&quot;, &quot;title&quot;: &quot;Send rating survey after delivery&quot;, &quot;id&quot;: 2042, &quot;status&quot;: &quot;Disabled&quot;, &quot;trigger&quot;: &quot;Order status changed&quot;, &quot;created&quot;: &quot;2024-08-22&quot;, &quot;created_by&quot;: &quot;Sam Lee&quot;, &quot;changed&quot;: &quot;2026-05-26&quot;, &quot;changed_by&quot;: &quot;Alex Morgan&quot;, &quot;triggered&quot;: 0, &quot;runs_window&quot;: 0, &quot;runs_12m&quot;: 361, &quot;last_run&quot;: &quot;2026-05-26&quot;}, {&quot;flag&quot;: &quot;Disabled - ran in last 12 months&quot;, &quot;title&quot;: &quot;Old SMS provider - on the way&quot;, &quot;id&quot;: 2098, &quot;status&quot;: &quot;Disabled&quot;, &quot;trigger&quot;: &quot;Driver assigned&quot;, &quot;created&quot;: &quot;2025-02-06&quot;, &quot;created_by&quot;: &quot;Alex Morgan&quot;, &quot;changed&quot;: &quot;2026-09-01&quot;, &quot;changed_by&quot;: &quot;Sam Lee&quot;, &quot;triggered&quot;: 0, &quot;runs_window&quot;: 0, &quot;runs_12m&quot;: 840, &quot;last_run&quot;: &quot;2025-12-26&quot;}, {&quot;flag&quot;: &quot;Disabled - ran in last 12 months&quot;, &quot;title&quot;: &quot;Recalculate window after reschedule&quot;, &quot;id&quot;: 2133, &quot;status&quot;: &quot;Disabled&quot;, &quot;trigger&quot;: &quot;Order status changed&quot;, &quot;created&quot;: &quot;2025-03-20&quot;, &quot;created_by&quot;: &quot;Alex Morgan&quot;, &quot;changed&quot;: &quot;2026-10-27&quot;, &quot;changed_by&quot;: &quot;Support team&quot;, &quot;triggered&quot;: 0, &quot;runs_window&quot;: 0, &quot;runs_12m&quot;: 300, &quot;last_run&quot;: &quot;2026-01-28&quot;}, {&quot;flag&quot;: &quot;Disabled - ran in last 12 months&quot;, &quot;title&quot;: &quot;Notify customer of cancellation&quot;, &quot;id&quot;: 2070, &quot;status&quot;: &quot;Disabled&quot;, &quot;trigger&quot;: &quot;Order cancelled&quot;, &quot;created&quot;: &quot;2025-09-06&quot;, &quot;created_by&quot;: &quot;Not recorded&quot;, &quot;changed&quot;: &quot;2026-08-22&quot;, &quot;changed_by&quot;: &quot;Integration user&quot;, &quot;triggered&quot;: 0, &quot;runs_window&quot;: 0, &quot;runs_12m&quot;: 2410, &quot;last_run&quot;: &quot;2026-08-22&quot;}, {&quot;flag&quot;: &quot;Enabled - no runs in log window&quot;, &quot;title&quot;: &quot;Copy driver note to order&quot;, &quot;id&quot;: 2084, &quot;status&quot;: &quot;Enabled&quot;, &quot;trigger&quot;: &quot;Note added&quot;, &quot;created&quot;: &quot;2022-11-08&quot;, &quot;created_by&quot;: &quot;Not recorded&quot;, &quot;changed&quot;: &quot;2024-01-13&quot;, &quot;changed_by&quot;: &quot;Jordan Blake&quot;, &quot;triggered&quot;: 214, &quot;runs_window&quot;: 0, &quot;runs_12m&quot;: 0, &quot;last_run&quot;: &quot;None since 2025-12-08&quot;}, {&quot;flag&quot;: &quot;Enabled - no runs in log window&quot;, &quot;title&quot;: &quot;Auto-cancel unpaid orders after 2 h&quot;, &quot;id&quot;: 2035, &quot;status&quot;: &quot;Enabled&quot;, &quot;trigger&quot;: &quot;Scheduled (every 15 min)&quot;, &quot;created&quot;: &quot;2024-03-07&quot;, &quot;created_by&quot;: &quot;Jordan Blake&quot;, &quot;changed&quot;: &quot;2026-08-15&quot;, &quot;changed_by&quot;: &quot;Support team&quot;, &quot;triggered&quot;: 1004, &quot;runs_window&quot;: 0, &quot;runs_12m&quot;: 4, &quot;last_run&quot;: &quot;2026-08-15&quot;}, {&quot;flag&quot;: &quot;Enabled - no runs in log window&quot;, &quot;title&quot;: &quot;Region North pilot rules&quot;, &quot;id&quot;: 2231, &quot;status&quot;: &quot;Enabled&quot;, &quot;trigger&quot;: &quot;Order created&quot;, &quot;created&quot;: &quot;2024-05-14&quot;, &quot;created_by&quot;: &quot;Alex Morgan&quot;, &quot;changed&quot;: &quot;2025-10-12&quot;, &quot;changed_by&quot;: &quot;Priya Shah&quot;, &quot;triggered&quot;: 3584, &quot;runs_window&quot;: 0, &quot;runs_12m&quot;: 0, &quot;last_run&quot;: &quot;None since 2025-12-08&quot;}, {&quot;flag&quot;: &quot;Enabled - no runs in log window&quot;, &quot;title&quot;: &quot;Send apology voucher on late order&quot;, &quot;id&quot;: 2245, &quot;status&quot;: &quot;Enabled&quot;, &quot;trigger&quot;: &quot;Order late&quot;, &quot;created&quot;: &quot;2025-04-27&quot;, &quot;created_by&quot;: &quot;Sam Lee&quot;, &quot;changed&quot;: &quot;2026-07-21&quot;, &quot;changed_by&quot;: &quot;Support team&quot;, &quot;triggered&quot;: 173, &quot;runs_window&quot;: 0, &quot;runs_12m&quot;: 0, &quot;last_run&quot;: &quot;None since 2025-12-08&quot;}, {&quot;flag&quot;: &quot;Enabled - running&quot;, &quot;title&quot;: &quot;Route bulky items to van fleet&quot;, &quot;id&quot;: 2021, &quot;status&quot;: &quot;Enabled&quot;, &quot;trigger&quot;: &quot;Order created&quot;, &quot;created&quot;: &quot;2022-08-13&quot;, &quot;created_by&quot;: &quot;Not recorded&quot;, &quot;changed&quot;: &quot;2023-02-23&quot;, &quot;changed_by&quot;: &quot;Priya Shah&quot;, &quot;triggered&quot;: 14447, &quot;runs_window&quot;: 288, &quot;runs_12m&quot;: 1781, &quot;last_run&quot;: &quot;2026-12-06&quot;}, {&quot;flag&quot;: &quot;Enabled - running&quot;, &quot;title&quot;: &quot;Sync status to e-commerce platform&quot;, &quot;id&quot;: 2203, &quot;status&quot;: &quot;Enabled&quot;, &quot;trigger&quot;: &quot;Order status changed&quot;, &quot;created&quot;: &quot;2022-08-14&quot;, &quot;created_by&quot;: &quot;Not recorded&quot;, &quot;changed&quot;: &quot;2023-02-13&quot;, &quot;changed_by&quot;: &quot;Jordan Blake&quot;, &quot;triggered&quot;: 16821, &quot;runs_window&quot;: 336, &quot;runs_12m&quot;: 1924, &quot;last_run&quot;: &quot;2026-12-08&quot;}, {&quot;flag&quot;: &quot;Enabled - running&quot;, &quot;title&quot;: &quot;Tag same-day orders&quot;, &quot;id&quot;: 2014, &quot;status&quot;: &quot;Enabled&quot;, &quot;trigger&quot;: &quot;Order created&quot;, &quot;created&quot;: &quot;2022-08-25&quot;, &quot;created_by&quot;: &quot;Not recorded&quot;, &quot;changed&quot;: &quot;2023-10-04&quot;, &quot;changed_by&quot;: &quot;Alex Morgan&quot;, &quot;triggered&quot;: 12856, &quot;runs_window&quot;: 12856, &quot;runs_12m&quot;: 79236, &quot;last_run&quot;: &quot;2026-12-08&quot;}, {&quot;flag&quot;: &quot;Enabled - running&quot;, &quot;title&quot;: &quot;Assign priority to subscription orders&quot;, &quot;id&quot;: 2126, &quot;status&quot;: &quot;Enabled&quot;, &quot;trigger&quot;: &quot;Order created&quot;, &quot;created&quot;: &quot;2022-08-31&quot;, &quot;created_by&quot;: &quot;Not recorded&quot;, &quot;changed&quot;: &quot;2023-01-10&quot;, &quot;changed_by&quot;: &quot;Alex Morgan&quot;, &quot;triggered&quot;: 22874, &quot;runs_window&quot;: 22874, &quot;runs_12m&quot;: 142784, &quot;last_run&quot;: &quot;2026-12-07&quot;}, {&quot;flag&quot;: &quot;Enabled - running&quot;, &quot;title&quot;: &quot;Set default service time&quot;, &quot;id&quot;: 2238, &quot;status&quot;: &quot;Enabled&quot;, &quot;trigger&quot;: &quot;Order created&quot;, &quot;created&quot;: &quot;2022-10-10&quot;, &quot;created_by&quot;: &quot;Not recorded&quot;, &quot;changed&quot;: &quot;2023-12-23&quot;, &quot;changed_by&quot;: &quot;Support team&quot;, &quot;triggered&quot;: 1508, &quot;runs_window&quot;: 1508, &quot;runs_12m&quot;: 8205, &quot;last_run&quot;: &quot;2026-12-06&quot;}, {&quot;flag&quot;: &quot;Enabled - running&quot;, &quot;title&quot;: &quot;Notify team lead on cancellation&quot;, &quot;id&quot;: 2175, &quot;status&quot;: &quot;Enabled&quot;, &quot;trigger&quot;: &quot;Order cancelled&quot;, &quot;created&quot;: &quot;2023-01-18&quot;, &quot;created_by&quot;: &quot;Not recorded&quot;, &quot;changed&quot;: &quot;2024-04-23&quot;, &quot;changed_by&quot;: &quot;Alex Morgan&quot;, &quot;triggered&quot;: 218, &quot;runs_window&quot;: 4, &quot;runs_12m&quot;: 21, &quot;last_run&quot;: &quot;2026-12-08&quot;}, {&quot;flag&quot;: &quot;Enabled - running&quot;, &quot;title&quot;: &quot;Send photo proof to customer&quot;, &quot;id&quot;: 2140, &quot;status&quot;: &quot;Enabled&quot;, &quot;trigger&quot;: &quot;Order status changed&quot;, &quot;created&quot;: &quot;2023-01-23&quot;, &quot;created_by&quot;: &quot;Not recorded&quot;, &quot;changed&quot;: &quot;2023-10-13&quot;, &quot;changed_by&quot;: &quot;Integration user&quot;, &quot;triggered&quot;: 9634, &quot;runs_window&quot;: 192, &quot;runs_12m&quot;: 1039, &quot;last_run&quot;: &quot;2026-12-07&quot;}, {&quot;flag&quot;: &quot;Enabled - running&quot;, &quot;title&quot;: &quot;Daily unassigned orders report&quot;, &quot;id&quot;: 2077, &quot;status&quot;: &quot;Enabled&quot;, &quot;trigger&quot;: &quot;Scheduled (daily)&quot;, &quot;created&quot;: &quot;2023-03-05&quot;, &quot;created_by&quot;: &quot;Jordan Blake&quot;, &quot;changed&quot;: &quot;2024-04-03&quot;, &quot;changed_by&quot;: &quot;Integration user&quot;, &quot;triggered&quot;: 135, &quot;runs_window&quot;: 2, &quot;runs_12m&quot;: 9, &quot;last_run&quot;: &quot;2026-12-07&quot;}, {&quot;flag&quot;: &quot;Enabled - running&quot;, &quot;title&quot;: &quot;Late-night orders to own fleet&quot;, &quot;id&quot;: 2189, &quot;status&quot;: &quot;Enabled&quot;, &quot;trigger&quot;: &quot;Order created&quot;, &quot;created&quot;: &quot;2023-06-24&quot;, &quot;created_by&quot;: &quot;Integration user&quot;, &quot;changed&quot;: &quot;2023-07-19&quot;, &quot;changed_by&quot;: &quot;Support team&quot;, &quot;triggered&quot;: 387, &quot;runs_window&quot;: 387, &quot;runs_12m&quot;: 2087, &quot;last_run&quot;: &quot;2026-12-06&quot;}, {&quot;flag&quot;: &quot;Enabled - running&quot;, &quot;title&quot;: &quot;Pharmacy orders to dedicated fleet&quot;, &quot;id&quot;: 2182, &quot;status&quot;: &quot;Enabled&quot;, &quot;trigger&quot;: &quot;Order created&quot;, &quot;created&quot;: &quot;2023-12-22&quot;, &quot;created_by&quot;: &quot;Jordan Blake&quot;, &quot;changed&quot;: &quot;2024-02-02&quot;, &quot;changed_by&quot;: &quot;Jordan Blake&quot;, &quot;triggered&quot;: 2177, &quot;runs_window&quot;: 43, &quot;runs_12m&quot;: 195, &quot;last_run&quot;: &quot;2026-12-08&quot;}, {&quot;flag&quot;: &quot;Enabled - running&quot;, &quot;title&quot;: &quot;Alcohol orders need ID check&quot;, &quot;id&quot;: 2168, &quot;status&quot;: &quot;Enabled&quot;, &quot;trigger&quot;: &quot;Order created&quot;, &quot;created&quot;: &quot;2024-07-27&quot;, &quot;created_by&quot;: &quot;Not recorded&quot;, &quot;changed&quot;: &quot;2025-03-08&quot;, &quot;changed_by&quot;: &quot;Priya Shah&quot;, &quot;triggered&quot;: 2950, &quot;runs_window&quot;: 2950, &quot;runs_12m&quot;: 17471, &quot;last_run&quot;: &quot;2026-12-07&quot;}, {&quot;flag&quot;: &quot;Enabled - running&quot;, &quot;title&quot;: &quot;Flag orders over 25 kg&quot;, &quot;id&quot;: 2063, &quot;status&quot;: &quot;Enabled&quot;, &quot;trigger&quot;: &quot;Order created&quot;, &quot;created&quot;: &quot;2024-08-16&quot;, &quot;created_by&quot;: &quot;Alex Morgan&quot;, &quot;changed&quot;: &quot;2026-03-29&quot;, &quot;changed_by&quot;: &quot;Priya Shah&quot;, &quot;triggered&quot;: 382, &quot;runs_window&quot;: 229, &quot;runs_12m&quot;: 1207, &quot;last_run&quot;: &quot;2026-12-08&quot;}, {&quot;flag&quot;: &quot;Enabled - running&quot;, &quot;title&quot;: &quot;Webhook to warehouse system on pickup&quot;, &quot;id&quot;: 2049, &quot;status&quot;: &quot;Enabled&quot;, &quot;trigger&quot;: &quot;Order status changed&quot;, &quot;created&quot;: &quot;2024-09-17&quot;, &quot;created_by&quot;: &quot;Support team&quot;, &quot;changed&quot;: &quot;2025-01-15&quot;, &quot;changed_by&quot;: &quot;Priya Shah&quot;, &quot;triggered&quot;: 3336, &quot;runs_window&quot;: 3336, &quot;runs_12m&quot;: 17997, &quot;last_run&quot;: &quot;2026-12-08&quot;}, {&quot;flag&quot;: &quot;Enabled - running&quot;, &quot;title&quot;: &quot;Move unassigned orders to backup carrier&quot;, &quot;id&quot;: 2056, &quot;status&quot;: &quot;Enabled&quot;, &quot;trigger&quot;: &quot;Scheduled (every 15 min)&quot;, &quot;created&quot;: &quot;2024-10-06&quot;, &quot;created_by&quot;: &quot;Priya Shah&quot;, &quot;changed&quot;: &quot;2025-11-02&quot;, &quot;changed_by&quot;: &quot;Priya Shah&quot;, &quot;triggered&quot;: 1350, &quot;runs_window&quot;: 27, &quot;runs_12m&quot;: 137, &quot;last_run&quot;: &quot;2026-12-08&quot;}, {&quot;flag&quot;: &quot;Enabled - running&quot;, &quot;title&quot;: &quot;Send ETA text when driver starts&quot;, &quot;id&quot;: 2000, &quot;status&quot;: &quot;Enabled&quot;, &quot;trigger&quot;: &quot;Driver assigned&quot;, &quot;created&quot;: &quot;2024-12-13&quot;, &quot;created_by&quot;: &quot;Jordan Blake&quot;, &quot;changed&quot;: &quot;2026-07-09&quot;, &quot;changed_by&quot;: &quot;Support team&quot;, &quot;triggered&quot;: 10110, &quot;runs_window&quot;: 10110, &quot;runs_12m&quot;: 49228, &quot;last_run&quot;: &quot;2026-12-06&quot;}, {&quot;flag&quot;: &quot;Enabled - running&quot;, &quot;title&quot;: &quot;Weekly stale orders cleanup&quot;, &quot;id&quot;: 2217, &quot;status&quot;: &quot;Enabled&quot;, &quot;trigger&quot;: &quot;Scheduled (daily)&quot;, &quot;created&quot;: &quot;2025-07-01&quot;, &quot;created_by&quot;: &quot;Alex Morgan&quot;, &quot;changed&quot;: &quot;2026-12-08&quot;, &quot;changed_by&quot;: &quot;Support team&quot;, &quot;triggered&quot;: 50, &quot;runs_window&quot;: 30, &quot;runs_12m&quot;: 174, &quot;last_run&quot;: &quot;2026-12-08&quot;}, {&quot;flag&quot;: &quot;Enabled - running&quot;, &quot;title&quot;: &quot;Return-to-store on failed delivery&quot;, &quot;id&quot;: 2154, &quot;status&quot;: &quot;Enabled&quot;, &quot;trigger&quot;: &quot;Order status changed&quot;, &quot;created&quot;: &quot;2025-11-10&quot;, &quot;created_by&quot;: &quot;Jordan Blake&quot;, &quot;changed&quot;: &quot;2026-12-08&quot;, &quot;changed_by&quot;: &quot;Priya Shah&quot;, &quot;triggered&quot;: 6723, &quot;runs_window&quot;: 4033, &quot;runs_12m&quot;: 23471, &quot;last_run&quot;: &quot;2026-12-07&quot;}, {&quot;flag&quot;: &quot;Enabled - running&quot;, &quot;title&quot;: &quot;Remind driver to scan bags&quot;, &quot;id&quot;: 2196, &quot;status&quot;: &quot;Enabled&quot;, &quot;trigger&quot;: &quot;Driver assigned&quot;, &quot;created&quot;: &quot;2026-01-01&quot;, &quot;created_by&quot;: &quot;Integration user&quot;, &quot;changed&quot;: &quot;2026-12-08&quot;, &quot;changed_by&quot;: &quot;Support team&quot;, &quot;triggered&quot;: 5128, &quot;runs_window&quot;: 5128, &quot;runs_12m&quot;: 30401, &quot;last_run&quot;: &quot;2026-12-07&quot;}, {&quot;flag&quot;: &quot;Enabled - running&quot;, &quot;title&quot;: &quot;Alert store manager on late order&quot;, &quot;id&quot;: 2028, &quot;status&quot;: &quot;Enabled&quot;, &quot;trigger&quot;: &quot;Order late&quot;, &quot;created&quot;: &quot;2026-01-02&quot;, &quot;created_by&quot;: &quot;Support team&quot;, &quot;changed&quot;: &quot;2026-10-30&quot;, &quot;changed_by&quot;: &quot;Sam Lee&quot;, &quot;triggered&quot;: 504, &quot;runs_window&quot;: 10, &quot;runs_12m&quot;: 64, &quot;last_run&quot;: &quot;2026-12-08&quot;}, {&quot;flag&quot;: &quot;Enabled - running&quot;, &quot;title&quot;: &quot;Escalate failed delivery to support&quot;, &quot;id&quot;: 2119, &quot;status&quot;: &quot;Enabled&quot;, &quot;trigger&quot;: &quot;Order status changed&quot;, &quot;created&quot;: &quot;2026-05-06&quot;, &quot;created_by&quot;: &quot;Sam Lee&quot;, &quot;changed&quot;: &quot;2026-12-08&quot;, &quot;changed_by&quot;: &quot;Support team&quot;, &quot;triggered&quot;: 3356, &quot;runs_window&quot;: 3356, &quot;runs_12m&quot;: 15607, &quot;last_run&quot;: &quot;2026-12-06&quot;}], &quot;flags&quot;: [{&quot;name&quot;: &quot;Disabled - no runs in 12 months&quot;, &quot;note&quot;: &quot;Switched off and not run for at least 12 months. These are the first to delete.&quot;}, {&quot;name&quot;: &quot;Disabled - ran in last 12 months&quot;, &quot;note&quot;: &quot;Switched off, but ran at some point in the last 12 months. Check with the client before deleting. \&quot;Last changed\&quot; shows roughly when it was switched off.&quot;}, {&quot;name&quot;: &quot;Enabled - no runs in log window&quot;, &quot;note&quot;: &quot;Switched on, but its conditions have not matched since 2026-10-12. Check whether it is still needed.&quot;}, {&quot;name&quot;: &quot;Enabled - running&quot;, &quot;note&quot;: &quot;Switched on and running. Look out for ones triggered far more often than they ran: they add load and rarely match.&quot;}], &quot;notes&quot;: [&quot;Triggered: the event or schedule fired and the platform checked the Automation&#x27;s conditions (service logs). Disabled Automations are never checked, so they show 0 from the day they were switched off.&quot;, &quot;Ran: the conditions matched and the actions executed (run history, one run per execution).&quot;, &quot;Run history keeps runs from 2025-12-08 onwards. \&quot;None\&quot; under Last ran means no run in that time; for anything older, Created and Last changed are the only dates stored.&quot;]};
+const fmt = n =&gt; n.toLocaleString(&quot;en-GB&quot;);
+const esc = s =&gt; String(s).replace(/[&amp;&lt;&gt;&quot;]/g, c =&gt; ({&quot;&amp;&quot;:&quot;&amp;amp;&quot;,&quot;&lt;&quot;:&quot;&amp;lt;&quot;,&quot;&gt;&quot;:&quot;&amp;gt;&quot;,&#x27;&quot;&#x27;:&quot;&amp;quot;&quot;}[c]));
+const vars = i =&gt; `--c:var(--c${i});--cbg:var(--c${i}-bg)`;
+
+document.getElementById(&quot;meta&quot;).textContent = `${DATA.env} · merchant ${DATA.merchant_id} · built ${DATA.built}`;
+document.getElementById(&quot;h1&quot;).textContent = `${DATA.merchant_name} Automations`;
+document.getElementById(&quot;lede&quot;).textContent =
+  `All ${DATA.rows.length} Automations that are not deleted, grouped by how much they are used. ` +
+  `Triggered counts come from the logs since ${DATA.window_start}; run counts come from the run history, which keeps 12 months.`;
+
+document.getElementById(&quot;tiles&quot;).innerHTML = DATA.flags.map((f, i) =&gt; {
+  const n = DATA.rows.filter(r =&gt; r.flag === f.name).length;
+  return `&lt;a class=&quot;tile&quot; href=&quot;#cat${i}&quot; style=&quot;${vars(i)}&quot;&gt;&lt;b&gt;${n}&lt;/b&gt;&lt;span&gt;${esc(f.name)}&lt;/span&gt;&lt;/a&gt;`;
+}).join(&quot;&quot;);
+
+const num = v =&gt; `&lt;td class=&quot;n${v ? &quot;&quot; : &quot; zero&quot;}&quot;&gt;${fmt(v)}&lt;/td&gt;`;
+const rowHtml = r =&gt; `&lt;tr data-k=&quot;${esc([r.title, r.id, r.trigger, r.created_by, r.changed_by].join(&quot; &quot;).toLowerCase())}&quot;&gt;
+  &lt;td class=&quot;name&quot;&gt;&lt;b&gt;${esc(r.title)}&lt;/b&gt;&lt;div class=&quot;id&quot;&gt;#${r.id}&lt;/div&gt;&lt;/td&gt;
+  &lt;td&gt;&lt;span class=&quot;pill ${r.status === &quot;Enabled&quot; ? &quot;on&quot; : &quot;off&quot;}&quot;&gt;${r.status}&lt;/span&gt;&lt;/td&gt;
+  &lt;td class=&quot;trig&quot;&gt;${esc(r.trigger || &quot;-&quot;).replace(/_/g, &quot;_&lt;wbr&gt;&quot;)}&lt;/td&gt;
+  &lt;td class=&quot;d&quot;&gt;${r.created}&lt;div class=&quot;who&quot;&gt;${esc(r.created_by)}&lt;/div&gt;&lt;/td&gt;
+  &lt;td class=&quot;d&quot;&gt;${r.changed}&lt;div class=&quot;who&quot;&gt;${esc(r.changed_by)}&lt;/div&gt;&lt;/td&gt;
+  ${num(r.triggered)}${num(r.runs_window)}${num(r.runs_12m)}
+  ${r.last_run.startsWith(&quot;None&quot;) ? `&lt;td class=&quot;d none&quot;&gt;None&lt;/td&gt;` : `&lt;td class=&quot;d&quot;&gt;${esc(r.last_run)}&lt;/td&gt;`}&lt;/tr&gt;`;
+
+document.getElementById(&quot;sections&quot;).innerHTML = DATA.flags.map((f, i) =&gt; {
+  const rows = DATA.rows.filter(r =&gt; r.flag === f.name);
+  return `&lt;section id=&quot;cat${i}&quot; style=&quot;${vars(i)}&quot;&gt;
+    &lt;h2&gt;${esc(f.name)} &lt;span class=&quot;count&quot; data-total=&quot;${rows.length}&quot;&gt;${rows.length}&lt;/span&gt;&lt;/h2&gt;
+    &lt;p&gt;${esc(f.note)}&lt;/p&gt;
+    &lt;div class=&quot;scroll&quot;&gt;${rows.length ? `&lt;table&gt;&lt;thead&gt;&lt;tr&gt;
+      &lt;th&gt;Automation&lt;/th&gt;&lt;th&gt;Status&lt;/th&gt;&lt;th&gt;Trigger&lt;/th&gt;&lt;th&gt;Created&lt;br&gt;by&lt;/th&gt;&lt;th&gt;Last changed&lt;br&gt;by&lt;/th&gt;
+      &lt;th class=&quot;n&quot;&gt;Triggered&lt;br&gt;since ${DATA.window_start}&lt;/th&gt;&lt;th class=&quot;n&quot;&gt;Ran&lt;br&gt;since ${DATA.window_start}&lt;/th&gt;
+      &lt;th class=&quot;n&quot;&gt;Ran in&lt;br&gt;12 months&lt;/th&gt;&lt;th&gt;Last ran&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;
+      &lt;tbody&gt;${rows.map(rowHtml).join(&quot;&quot;)}&lt;/tbody&gt;&lt;/table&gt;` : `&lt;div class=&quot;empty&quot;&gt;None.&lt;/div&gt;`}&lt;/div&gt;
+  &lt;/section&gt;`;
+}).join(&quot;&quot;);
+
+document.getElementById(&quot;foot&quot;).innerHTML = DATA.notes.map(n =&gt; `&lt;p&gt;${esc(n)}&lt;/p&gt;`).join(&quot;&quot;);
+
+const q = document.getElementById(&quot;q&quot;), shown = document.getElementById(&quot;shown&quot;);
+function filter() {
+  const t = q.value.trim().toLowerCase();
+  let total = 0;
+  document.querySelectorAll(&quot;section&quot;).forEach(sec =&gt; {
+    let n = 0;
+    sec.querySelectorAll(&quot;tbody tr&quot;).forEach(tr =&gt; { tr.hidden = !!t &amp;&amp; !tr.dataset.k.includes(t); if (!tr.hidden) n++; });
+    const c = sec.querySelector(&quot;.count&quot;);
+    c.textContent = t ? `${n} of ${c.dataset.total}` : c.dataset.total;
+    total += n;
+  });
+  shown.textContent = t ? `${total} of ${DATA.rows.length} shown` : &quot;&quot;;
+}
+q.addEventListener(&quot;input&quot;, filter);
+&lt;/script&gt;
+"></iframe></div>
+<footer>Built by Meira Puterman with Claude.</footer>
+</div>
+<script>
+const f = document.getElementById('demo');
+const fit = () => { try { f.style.height = f.contentDocument.documentElement.scrollHeight + 'px'; } catch (e) {} };
+f.addEventListener('load', () => { fit(); new ResizeObserver(fit).observe(f.contentDocument.body); });
+</script>
+</body>
+</html>

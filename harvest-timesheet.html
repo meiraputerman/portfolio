@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harvest Timesheet - a Claude skill</title>
+<style>
+:root { --ink: #1d2433; --muted: #5b6478; --line: #e3e6ec; --bg: #fafbfc; --card: #fff; --accent: #2f5bd3; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+.wrap { max-width: 72rem; margin: 0 auto; padding: 3rem 1.5rem 2rem; }
+.text { max-width: 68ch; }
+h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 .5rem; }
+h2 { font-size: 1.3rem; margin: 2.75rem 0 .75rem; }
+.lede { font-size: 1.15rem; color: var(--muted); margin: 0 0 1.5rem; }
+.tags { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.tags li { font-size: .8rem; padding: .2rem .65rem; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.15rem; }
+.card h3 { font-size: 1rem; margin: 0 0 .35rem; }
+.card p { margin: 0; color: var(--muted); font-size: .94rem; }
+ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
+ol.steps li { counter-increment: s; position: relative; padding-left: 2.4rem; }
+ol.steps li::before { content: counter(s); position: absolute; left: 0; top: .1rem; width: 1.7rem; height: 1.7rem; border-radius: 50%;
+  background: var(--accent); color: #fff; font-size: .85rem; font-weight: 600; display: grid; place-items: center; }
+.demo-note { background: #eef3ff; border: 1px solid #cdd9fb; border-radius: 10px; padding: .75rem 1rem; margin: 0 0 1rem; font-size: .94rem; }
+.frame { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+iframe { display: block; width: 100%; height: 1600px; border: 0; }
+footer { color: var(--muted); font-size: .85rem; margin-top: 2rem; }
+</style>
+</head>
+<body>
+<main class="wrap">
+<div class="text">
+<h1>Timesheet from Calendar</h1>
+<p class="lede">A Claude skill I designed and built that fills in a week of time tracking from the calendar, estimates the hours the calendar doesn't explain from Slack, email, Jira and Drive, and logs nothing until I've approved the draft.</p>
+<ul class="tags"><li>Claude skill</li><li>Harvest</li><li>Google Calendar</li><li>Slack / Gmail / Jira / Drive</li><li>Productivity</li></ul>
+<p>Consultants bill by the hour, and most of the hours are already in the calendar. The rest, the investigation after a call or the guide written between meetings, is scattered across chat and email. This skill drafts the whole day, shows its evidence for every estimate, and learns each person's mapping rules as they correct it.</p>
+</div>
+
+<h2>How the skill works</h2>
+<ol class="steps text">
+  <li><strong>Load my rules.</strong> A personal rules file maps meetings and topics to clients, projects and tasks. On the first run it drafts the rules from the last 60 days of my entries.</li>
+  <li><strong>Read the calendar.</strong> Accepted invites and my own blocks count. Unanswered or tentative invites are asked about, never assumed. Overlaps are trimmed, never counted twice.</li>
+  <li><strong>Estimate the gaps.</strong> For each uncovered stretch of 15 minutes or more, it searches my Slack messages, sent email, Jira, Drive edits and meeting recordings in that window, clusters them by topic and proposes a block marked as an estimate, with its evidence.</li>
+  <li><strong>Show the draft.</strong> One table per day, with anything it left out, weak signals, and numbered questions with defaults.</li>
+  <li><strong>Log on "go", then learn.</strong> It checks for existing entries so nothing is duplicated, logs, and saves every rule I confirmed for next time.</li>
+</ol>
+
+<h2>Design choices</h2>
+<div class="grid">
+  <div class="card"><h3>Nothing without a go-ahead</h3><p>Answering a question is not approval. Only an explicit "log it" on the final draft writes anything.</p></div>
+  <div class="card"><h3>Estimates look like estimates</h3><p>Every gap block is marked and shows where it came from, and a gap with no evidence is asked about, never invented.</p></div>
+  <div class="card"><h3>Safe retries</h3><p>A timed-out write may still have saved, so it checks before retrying and never logs the same entry twice.</p></div>
+  <div class="card"><h3>Rules over guesses</h3><p>Only rules I stated or confirmed are saved; anything uncertain is flagged and asked.</p></div>
+</div>
+
+<h2>Example run</h2>
+<p class="demo-note text"><strong>All data below is invented.</strong> This skill works in conversation, so here is how a typical draft looks: calendar entries, two gap estimates (shaded, with evidence), one entry flagged for a question, and the go-ahead.</p>
+</main>
+<div class="wrap" style="padding-top:0">
+<div class="frame"><iframe id="demo" title="Example timesheet draft" srcdoc="&lt;!DOCTYPE html&gt;&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;title&gt;Timesheet draft&lt;/title&gt;&lt;style&gt;
+body{margin:0;padding:18px 22px;font:14px/1.5 system-ui,-apple-system,&quot;Segoe UI&quot;,sans-serif;background:#faf9f5;color:#1f1e1b}
+.chat{max-width:760px}.user{background:#ece9e1;border-radius:12px;padding:8px 14px;display:inline-block;margin:0 0 14px}
+h3{font-size:15px;margin:18px 0 6px}table{border-collapse:collapse;width:100%;background:#fff;border:1px solid #e2ded3}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid #eee9de;vertical-align:top}th{font-size:11px;text-transform:uppercase;color:#7a766c}
+td.h{width:48px;font-variant-numeric:tabular-nums}.ev{color:#7a766c;font-size:12px}.est{background:#f4f0ff}.flag{background:#fff6e5}
+ul,ol{margin:4px 0 10px;padding-left:20px}.muted{color:#7a766c}&lt;/style&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;chat&quot;&gt;
+&lt;div class=&quot;user&quot;&gt;Do my timesheet for Tuesday&lt;/div&gt;
+&lt;p&gt;Tuesday, 8 December is not logged yet. Here is the draft: calendar events, plus two gaps estimated from Slack, email and Jira. &lt;strong&gt;Nothing is logged yet.&lt;/strong&gt;&lt;/p&gt;
+&lt;h3&gt;Tue 8 Dec - 7.75 h&lt;/h3&gt;
+&lt;table&gt;&lt;thead&gt;&lt;tr&gt;&lt;th&gt;Hrs&lt;/th&gt;&lt;th&gt;Note&lt;/th&gt;&lt;th&gt;Project / Task&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;
+&lt;tr&gt;&lt;td class=&quot;h&quot;&gt;0.50&lt;/td&gt;&lt;td&gt;Team standup&lt;/td&gt;&lt;td&gt;Internal / Meetings&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td class=&quot;h&quot;&gt;1.00&lt;/td&gt;&lt;td&gt;Northwind: weekly carrier review&lt;/td&gt;&lt;td&gt;Northwind Grocers - Support / Account Management&lt;/td&gt;&lt;/tr&gt;
+&lt;tr class=&quot;est&quot;&gt;&lt;td class=&quot;h&quot;&gt;1.50&lt;/td&gt;&lt;td&gt;🔍 Northwind: checked late deliveries for store 2203 and sent findings to the account team&lt;div class=&quot;ev&quot;&gt;Slack #northwind-ops 10:52, 11:20; sent email 12:04 &quot;Store 2203 late orders&quot;&lt;/div&gt;&lt;/td&gt;&lt;td&gt;Northwind Grocers - Support / Investigation&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td class=&quot;h&quot;&gt;0.75&lt;/td&gt;&lt;td&gt;Lunch &amp;amp; learn: new routing features&lt;/td&gt;&lt;td&gt;Internal / Training&lt;/td&gt;&lt;/tr&gt;
+&lt;tr class=&quot;flag&quot;&gt;&lt;td class=&quot;h&quot;&gt;1.00&lt;/td&gt;&lt;td&gt;⚠️ Bluebird + Harbor Home: carrier onboarding call&lt;/td&gt;&lt;td&gt;Bluebird Pharmacy - Implementation / Kickoff (split?)&lt;/td&gt;&lt;/tr&gt;
+&lt;tr class=&quot;est&quot;&gt;&lt;td class=&quot;h&quot;&gt;2.00&lt;/td&gt;&lt;td&gt;🔍 Harbor Home: wrote the delivery terms setup guide&lt;div class=&quot;ev&quot;&gt;Drive &quot;Harbor Home delivery terms&quot; edited 14:10 to 16:05; Jira DEMO-1365 comment 16:12&lt;/div&gt;&lt;/td&gt;&lt;td&gt;Harbor Home - Implementation / Configuration&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td class=&quot;h&quot;&gt;1.00&lt;/td&gt;&lt;td&gt;Sunset Bakery: go-live check-in&lt;/td&gt;&lt;td&gt;Sunset Bakery - Implementation / Go Live&lt;/td&gt;&lt;/tr&gt;
+&lt;/tbody&gt;&lt;/table&gt;
+&lt;p&gt;&lt;strong&gt;Left out:&lt;/strong&gt; &quot;Busy&quot; 12:30 to 13:00 (blocked time); &quot;Focus time&quot; overlapped the carrier review, so I trimmed it.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Weak signals:&lt;/strong&gt; a Jira update on DEMO-1287 at 15:30 was made by someone else, so I didn&#x27;t count it. Browser history was not checked.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Questions&lt;/strong&gt;&lt;/p&gt;
+&lt;ol&gt;&lt;li&gt;The onboarding call covered two customers. Split it 50/50 into two entries? (default: yes)&lt;/li&gt;
+&lt;li&gt;&quot;Planning sync&quot; 17:00 is still unanswered. Include it? (default: no)&lt;/li&gt;&lt;/ol&gt;
+&lt;p&gt;Tell me what to change, or say &quot;log it&quot;.&lt;/p&gt;
+&lt;div class=&quot;user&quot;&gt;Split it 50/50 and log it&lt;/div&gt;
+&lt;p&gt;Logged 8 entries, 7.75 h, on Tue 8 Dec. I checked for existing entries first, and none were duplicated. Rule saved: &lt;span class=&quot;muted&quot;&gt;&quot;one call with two customers → split evenly, one entry each&quot;&lt;/span&gt;.&lt;/p&gt;
+&lt;/div&gt;&lt;/body&gt;&lt;/html&gt;"></iframe></div>
+<footer>Built by Meira Puterman with Claude.</footer>
+</div>
+<script>
+const f = document.getElementById('demo');
+const fit = () => { try { f.style.height = f.contentDocument.documentElement.scrollHeight + 'px'; } catch (e) {} };
+f.addEventListener('load', () => { fit(); new ResizeObserver(fit).observe(f.contentDocument.body); });
+</script>
+</body>
+</html>

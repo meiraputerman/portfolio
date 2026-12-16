@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Client Account Dashboard - a Claude skill</title>
+<style>
+:root { --ink: #1d2433; --muted: #5b6478; --line: #e3e6ec; --bg: #fafbfc; --card: #fff; --accent: #2f5bd3; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+.wrap { max-width: 72rem; margin: 0 auto; padding: 3rem 1.5rem 2rem; }
+.text { max-width: 68ch; }
+h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 .5rem; }
+h2 { font-size: 1.3rem; margin: 2.75rem 0 .75rem; }
+.lede { font-size: 1.15rem; color: var(--muted); margin: 0 0 1.5rem; }
+.tags { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.tags li { font-size: .8rem; padding: .2rem .65rem; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.15rem; }
+.card h3 { font-size: 1rem; margin: 0 0 .35rem; }
+.card p { margin: 0; color: var(--muted); font-size: .94rem; }
+ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
+ol.steps li { counter-increment: s; position: relative; padding-left: 2.4rem; }
+ol.steps li::before { content: counter(s); position: absolute; left: 0; top: .1rem; width: 1.7rem; height: 1.7rem; border-radius: 50%;
+  background: var(--accent); color: #fff; font-size: .85rem; font-weight: 600; display: grid; place-items: center; }
+.demo-note { background: #eef3ff; border: 1px solid #cdd9fb; border-radius: 10px; padding: .75rem 1rem; margin: 0 0 1rem; font-size: .94rem; }
+.frame { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+iframe { display: block; width: 100%; height: 1600px; border: 0; }
+footer { color: var(--muted); font-size: .85rem; margin-top: 2rem; }
+</style>
+</head>
+<body>
+<main class="wrap">
+<div class="text">
+<h1>Client Account Dashboard</h1>
+<p class="lede">A Claude skill I designed and built that pulls everything known about one client from eight systems into a single page for the Solution Architect and the Customer Success Manager, and checks the facts against each other before showing them.</p>
+<ul class="tags"><li>Claude skill</li><li>Parallel agents</li><li>Salesforce</li><li>Vitally</li><li>Jira</li><li>Confluence</li><li>Slack</li><li>Gmail</li><li>Google Drive</li><li>Fathom</li></ul>
+<p>An enterprise account's real state is spread across the CRM, the customer success platform, tickets, wiki pages, chat threads, email, documents and meeting recordings, and those sources often disagree. One request ("refresh the account dashboard for this client") gathers all of it, resolves the contradictions, and publishes one page per client that is updated in place, opening with what changed since the last run.</p>
+</div>
+
+<h2>What the page shows</h2>
+<div class="grid">
+  <div class="card"><h3>What matters now</h3><p>Up to three callouts and four key figures, with live countdowns to the next go-live or contract date.</p></div>
+  <div class="card"><h3>Commercial</h3><p>ARR, renewal, open deals and contract usage against the cap, with the projected overage, from the CRM only.</p></div>
+  <div class="card"><h3>Health</h3><p>Health score, account plan, CSM pulse checks (labelled as opinion), what has been resolved and where the records have gaps.</p></div>
+  <div class="card"><h3>Projects and tickets</h3><p>Each workstream with its status, owner and linked issues, plus a filterable issue table marking tickets that only mention the client in passing.</p></div>
+  <div class="card"><h3>Risks</h3><p>Most severe first, each with dated evidence, its sources and one concrete next step.</p></div>
+  <div class="card"><h3>People and sources</h3><p>Who is who on both sides, flagging people who have left, and which systems were read, including the ones that failed.</p></div>
+</div>
+
+<h2>How the skill works</h2>
+<ol class="steps text">
+  <li><strong>Load the client's memory.</strong> Each client has a notes file with its IDs, standing facts, data quirks and open questions, read before anything else and updated at the end.</li>
+  <li><strong>Research in parallel.</strong> Subagents read Slack, email and calendar, Drive and meeting recordings at the same time, returning every fact with a link and a date.</li>
+  <li><strong>Pull the structured data.</strong> CRM account, deals, contract usage and cases; customer success notes, plans and health scores; open and recently closed tickets; wiki pages.</li>
+  <li><strong>Reconcile.</strong> Eight explicit checks: commercial dates against the CRM, usage from the contract only, flags against evidence, people still in their roles, old blockers against ticket status, and more.</li>
+  <li><strong>Build and validate.</strong> A script checks the data against a schema and renders the page.</li>
+  <li><strong>Publish and report.</strong> Updates the client's single page and replies in five lines: what changed and the one thing to act on.</li>
+</ol>
+
+<h2>Design choices</h2>
+<div class="grid">
+  <div class="card"><h3>One source of truth per fact</h3><p>Dates and amounts mentioned in chat or email are leads to check in the CRM, never facts on their own.</p></div>
+  <div class="card"><h3>Resolve before you warn</h3><p>A blocker from an old document is checked against the tickets first. Proving something is no longer a problem is news too.</p></div>
+  <div class="card"><h3>Every claim cites its evidence</h3><p>Every risk and callout names its system and date, and every figure traces to a source row.</p></div>
+  <div class="card"><h3>Memory per client</h3><p>What one run verifies, the next run doesn't have to rediscover, so refreshes get faster and more accurate.</p></div>
+</div>
+
+<h2>Live demo</h2>
+<p class="demo-note text"><strong>All data below is invented.</strong> "Northwind Grocers", its people, deals, tickets and every number were made up to show how the dashboard works. Try the issue filters and hover over the flags.</p>
+</main>
+<div class="wrap" style="padding-top:0">
+<div class="frame"><iframe id="demo" title="Demo client account dashboard" srcdoc="&lt;!doctype html&gt;
+&lt;html lang=&quot;en&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1, viewport-fit=cover&quot;&gt;
+&lt;title&gt;Northwind Grocers (demo) Account Dashboard&lt;/title&gt;
+&lt;link rel=&quot;preconnect&quot; href=&quot;https://fonts.googleapis.com&quot;&gt;
+&lt;link rel=&quot;preconnect&quot; href=&quot;https://fonts.gstatic.com&quot; crossorigin&gt;
+&lt;link rel=&quot;stylesheet&quot; href=&quot;https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&amp;family=IBM+Plex+Sans:wght@400;600;700&amp;display=swap&quot;&gt;
+&lt;style&gt;
+
+
+:root {
+  --page: #f6f6f3;
+  --surface: #fcfcfb;
+  --wash: rgba(11, 11, 11, 0.045);
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --ink-3: #6f6e69;
+  --grid: #e1e0d9;
+  --rule: #c3c2b7;
+  --border: rgba(11, 11, 11, 0.10);
+  --accent: #2a78d6;
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --good: #0ca30c;
+  --warning: #fab219;
+  --serious: #ec835a;
+  --critical: #d03b3b;
+  --good-ink: #006300;
+  --lozenge-new: #dfe1e6;
+  --lozenge-new-ink: #253858;
+  --lozenge-prog: #deebff;
+  --lozenge-prog-ink: #0747a6;
+  --lozenge-done: #e3fcef;
+  --lozenge-done-ink: #006644;
+  --shadow: 0 1px 2px rgba(11, 11, 11, .04), 0 6px 18px rgba(11, 11, 11, .04);
+  --font-ui: &quot;IBM Plex Sans&quot;, system-ui, -apple-system, &quot;Segoe UI&quot;, sans-serif;
+  --font-mono: &quot;IBM Plex Mono&quot;, ui-monospace, &quot;SFMono-Regular&quot;, Consolas, monospace;
+  --r: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=&quot;light&quot;]) {
+    --page: #0d0d0d;
+    --surface: #1a1a19;
+    --wash: rgba(255, 255, 255, 0.05);
+    --ink: #ffffff;
+    --ink-2: #c3c2b7;
+    --ink-3: #a3a29a;
+    --grid: #2c2c2a;
+    --rule: #45453f;
+    --border: rgba(255, 255, 255, 0.10);
+    --accent: #3987e5;
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --good-ink: #2fbf2f;
+    --lozenge-new: #3a3d44;
+    --lozenge-new-ink: #dfe1e6;
+    --lozenge-prog: #0c3b78;
+    --lozenge-prog-ink: #b3d4ff;
+    --lozenge-done: #0b4430;
+    --lozenge-done-ink: #a3f0c6;
+    --shadow: none;
+    color-scheme: dark;
+  }
+}
+:root[data-theme=&quot;dark&quot;] {
+  --page: #0d0d0d;
+  --surface: #1a1a19;
+  --wash: rgba(255, 255, 255, 0.05);
+  --ink: #ffffff;
+  --ink-2: #c3c2b7;
+  --ink-3: #a3a29a;
+  --grid: #2c2c2a;
+  --rule: #45453f;
+  --border: rgba(255, 255, 255, 0.10);
+  --accent: #3987e5;
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --good-ink: #2fbf2f;
+  --lozenge-new: #3a3d44;
+  --lozenge-new-ink: #dfe1e6;
+  --lozenge-prog: #0c3b78;
+  --lozenge-prog-ink: #b3d4ff;
+  --lozenge-done: #0b4430;
+  --lozenge-done-ink: #a3f0c6;
+  --shadow: none;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent); text-underline-offset: 2px; }
+a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+h1 { font-size: 26px; }
+h2 { font-size: 18px; }
+h3 { font-size: 14px; }
+.mono { font-family: var(--font-mono); }
+.muted { color: var(--ink-3); }
+.sec2 { color: var(--ink-2); }
+.small { font-size: 12.5px; }
+.tiny { font-size: 11.5px; }
+.eyebrow {
+  font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--ink-3); font-weight: 600;
+}
+.num { font-variant-numeric: tabular-nums; }
+
+
+.wrap { max-width: 1240px; margin: 0 auto; padding-inline: 20px; padding-block: 22px 72px; }
+@media (max-width: 520px) { .wrap { padding-inline: 16px; } }
+
+
+.top { display: flex; flex-wrap: wrap; gap: 16px 24px; justify-content: space-between; align-items: flex-start; }
+.top .who { min-width: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; padding: 3px 9px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--ink-2);
+  white-space: nowrap; text-decoration: none;
+}
+.chip b { color: var(--ink); font-weight: 600; }
+.chip .mono, .chip b.mono { font-size: 11.5px; }
+.chip.off { opacity: .5; }
+.asof { text-align: right; font-size: 12px; color: var(--ink-3); }
+@media (max-width: 640px) { .asof { text-align: left; } }
+
+
+.secbar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20;
+  margin: 18px -20px 0; padding: 8px 20px;
+  background: var(--page); border-bottom: 1px solid var(--grid);
+  display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
+}
+.secbar::-webkit-scrollbar { display: none; }
+.secbar a {
+  font-size: 12.5px; color: var(--ink-2); text-decoration: none;
+  padding: 5px 10px; border-radius: 7px; white-space: nowrap;
+}
+.secbar a:hover { background: var(--wash); color: var(--ink); }
+@media (max-width: 520px) { .secbar { margin-inline: -16px; padding-inline: 16px; } }
+
+
+section { margin-top: 34px; scroll-margin-top: 56px; }
+.sec-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 14px; }
+.sec-note { color: var(--ink-2); font-size: 13px; margin: 3px 0 14px; max-width: 78ch; }
+.card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r);
+  padding: 16px 18px; box-shadow: var(--shadow); min-width: 0;
+}
+.grid { display: grid; gap: 14px; }
+.grid &gt; * { min-width: 0; }
+.g2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+.g3 { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.stack &gt; * + * { border-top: 1px solid var(--grid); }
+.stack &gt; * { padding-block: 9px; }
+.stack &gt; *:first-child { padding-top: 2px; }
+.stack &gt; *:last-child { padding-bottom: 0; }
+
+
+.banner {
+  display: flex; gap: 10px; align-items: flex-start;
+  margin-top: 16px; padding: 10px 14px; border-radius: var(--r);
+  background: var(--surface); border: 1px solid var(--border); font-size: 13px;
+}
+.callout { border-left: 3px solid var(--rule); }
+.callout.critical { border-left-color: var(--critical); }
+.callout.serious { border-left-color: var(--serious); }
+.callout.warning { border-left-color: var(--warning); }
+.callout.good { border-left-color: var(--good); }
+.callout.info { border-left-color: var(--accent); }
+.callout h3 { margin-bottom: 5px; }
+.callout .body { color: var(--ink-2); font-size: 13px; }
+
+
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; background: var(--ink-3); }
+.dot.good { background: var(--good); }
+.dot.warning { background: var(--warning); }
+.dot.serious { background: var(--serious); }
+.dot.critical { background: var(--critical); }
+.dot.info { background: var(--accent); }
+.sev { display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; font-weight: 700; color: var(--ink-3); }
+
+
+.kpis { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); margin-top: 18px; }
+.kpi .label { font-size: 12px; color: var(--ink-2); }
+.kpi .value { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; margin-top: 4px; line-height: 1.15; }
+.kpi .foot { font-size: 11.5px; color: var(--ink-3); margin-top: 4px; }
+.kpi.alert .value { color: var(--critical); }
+
+
+.facts .row { display: flex; justify-content: space-between; gap: 14px; font-size: 12.5px; }
+.facts .row .k { color: var(--ink-2); }
+.facts .row .v { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; }
+
+
+.meter { margin-top: 10px; }
+.meter .track { position: relative; height: 12px; border-radius: 6px; background: var(--grid); overflow: visible; }
+.meter .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: var(--accent); }
+.meter .est { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
+.meter .cap { position: absolute; top: -6px; bottom: -6px; width: 2px; background: var(--ink-3); }
+.meter .scale { position: relative; height: 16px; font-size: 11px; color: var(--ink-3); margin-top: 8px; font-variant-numeric: tabular-nums; }
+.meter .scale span { position: absolute; top: 0; white-space: nowrap; }
+
+
+.chart-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 6px 0 2px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); }
+.swatch { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
+svg.chart { display: block; width: 100%; height: auto; overflow: visible; font-family: var(--font-ui); }
+svg.chart text { font-family: var(--font-ui); }
+.tv {
+  font: inherit; font-size: 11.5px; padding: 4px 9px; border-radius: 7px; cursor: pointer;
+  border: 1px solid var(--border); background: transparent; color: var(--ink-2);
+}
+.tv:hover { background: var(--wash); }
+.tblview { margin-top: 10px; max-height: 320px; overflow: auto; }
+
+
+.tablebox { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+th {
+  font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); font-weight: 600;
+  position: sticky; top: 0; background: var(--surface); z-index: 1; white-space: nowrap;
+}
+th.sortable { cursor: pointer; user-select: none; }
+th.sortable:hover { color: var(--ink); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tbody tr:hover { background: var(--wash); }
+
+
+.filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.filters label { display: flex; flex-direction: column; gap: 4px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); font-weight: 600; min-width: 0; }
+.filters label.grow { flex: 1 1 180px; }
+.filters select, .filters input {
+  font: inherit; font-size: 13px; text-transform: none; letter-spacing: 0; font-weight: 400;
+  color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px; max-width: 100%;
+}
+.btn {
+  font: inherit; font-size: 12.5px; padding: 7px 12px; border-radius: 7px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface); color: var(--ink-2);
+}
+.btn:hover { background: var(--wash); color: var(--ink); }
+.jkey { font-family: var(--font-mono); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.lozenge {
+  display: inline-block; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em;
+  padding: 2px 6px; border-radius: 3px; white-space: nowrap;
+  background: var(--lozenge-new); color: var(--lozenge-new-ink);
+}
+.lozenge.indeterminate { background: var(--lozenge-prog); color: var(--lozenge-prog-ink); }
+.lozenge.done { background: var(--lozenge-done); color: var(--lozenge-done-ink); }
+.tag-peripheral { display: block; font-size: 10px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .05em; margin-top: 2px; }
+
+
+.tl-row { display: grid; grid-template-columns: 96px 14px minmax(0, 1fr); gap: 12px; align-items: start; }
+.tl-row .when { font-weight: 600; font-size: 13px; }
+.tl-row .rel { font-size: 11.5px; color: var(--ink-3); }
+.tl-row.past { opacity: .6; }
+@media (max-width: 460px) { .tl-row { grid-template-columns: 78px 12px minmax(0, 1fr); gap: 8px; } }
+
+
+.stale-tag {
+  font-size: 10px; text-transform: uppercase; letter-spacing: .05em; font-weight: 700;
+  color: var(--ink); background: var(--warning); border-radius: 4px; padding: 1px 5px;
+}
+.email { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-2); user-select: all; overflow-wrap: anywhere; }
+
+
+#tip {
+  position: fixed; pointer-events: none; opacity: 0; transition: opacity .1s; z-index: 99;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 9px;
+  padding: 9px 11px; box-shadow: 0 6px 22px rgba(0, 0, 0, .18); font-size: 12px; min-width: 140px; max-width: 280px;
+}
+#tip .tt { font-size: 11px; color: var(--ink-3); margin-bottom: 4px; }
+#tip .row { display: flex; align-items: center; gap: 7px; margin-top: 3px; }
+#tip .k { width: 12px; height: 2px; border-radius: 2px; flex: none; }
+#tip .v { font-weight: 600; font-variant-numeric: tabular-nums; }
+#tip .n { color: var(--ink-2); }
+
+footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--grid); font-size: 12px; color: var(--ink-3); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;main class=&quot;wrap&quot; id=&quot;app&quot;&gt;&lt;/main&gt;
+&lt;script&gt;window.DASHBOARD = {&quot;meta&quot;:{&quot;client&quot;:&quot;Northwind Grocers (demo)&quot;,&quot;asOf&quot;:&quot;2026-12-08&quot;,&quot;env&quot;:&quot;EU1&quot;,&quot;merchants&quot;:[{&quot;id&quot;:1000,&quot;label&quot;:&quot;Production&quot;},{&quot;id&quot;:1001,&quot;label&quot;:&quot;Staging&quot;}],&quot;chips&quot;:[{&quot;k&quot;:&quot;Carriers&quot;,&quot;v&quot;:&quot;SwiftCourier, MetroDash&quot;},{&quot;k&quot;:&quot;SA&quot;,&quot;v&quot;:&quot;Jordan Blake&quot;},{&quot;k&quot;:&quot;CSM&quot;,&quot;v&quot;:&quot;Priya Shah&quot;},{&quot;k&quot;:&quot;Tier&quot;,&quot;v&quot;:&quot;Enterprise&quot;}],&quot;jiraBase&quot;:&quot;#&quot;,&quot;preparedFor&quot;:&quot;Demo&quot;,&quot;sources&quot;:[&quot;Salesforce&quot;,&quot;Vitally&quot;,&quot;Jira&quot;,&quot;Confluence&quot;,&quot;Slack&quot;,&quot;Gmail&quot;,&quot;Google Drive&quot;,&quot;Fathom&quot;]},&quot;callouts&quot;:[{&quot;tone&quot;:&quot;warning&quot;,&quot;title&quot;:&quot;Renewal is 4 months away and the deal is still at Discovery&quot;,&quot;body&quot;:&quot;The renewal opportunity (EUR 410,000, close 2027-04-01) has not moved stage since 2026-09-14. The account plan expects a signed renewal by February. Book the commercial review before the holiday freeze.&quot;},{&quot;tone&quot;:&quot;good&quot;,&quot;title&quot;:&quot;The pickup-scan blocker is closed&quot;,&quot;body&quot;:&quot;The October QBR deck lists the missing pickup scan as blocking the MetroDash rollout. Issue NW-412 was resolved on 2026-11-20 and MetroDash went live in 14 stores on 2026-11-24.&quot;},{&quot;tone&quot;:&quot;info&quot;,&quot;title&quot;:&quot;Usage is running ahead of the contract&quot;,&quot;body&quot;:&quot;1.62M of 2.0M orders used with 68% of the term elapsed. At this rate the term ends near 2.4M, about 400K orders of overage.&quot;}],&quot;kpis&quot;:[{&quot;label&quot;:&quot;Orders this contract term&quot;,&quot;value&quot;:&quot;1.62M&quot;,&quot;foot&quot;:&quot;est. 2.4M by term end (cap 2M)&quot;},{&quot;label&quot;:&quot;Open issues&quot;,&quot;value&quot;:&quot;5&quot;,&quot;foot&quot;:&quot;3 unassigned&quot;,&quot;tone&quot;:&quot;alert&quot;},{&quot;label&quot;:&quot;Days to MetroDash phase 2&quot;,&quot;countdown&quot;:&quot;2027-01-18&quot;,&quot;foot&quot;:&quot;26 more stores&quot;},{&quot;label&quot;:&quot;Contract usage&quot;,&quot;value&quot;:&quot;81%&quot;,&quot;foot&quot;:&quot;68% of term elapsed&quot;}],&quot;commercial&quot;:{&quot;facts&quot;:[[&quot;Current ARR&quot;,&quot;EUR 386,000&quot;],[&quot;- licence&quot;,&quot;EUR 300,000&quot;],[&quot;- usage&quot;,&quot;EUR 86,000&quot;],[&quot;First contract&quot;,&quot;2023-04-01&quot;],[&quot;Renewal date&quot;,&quot;2027-04-01&quot;],[&quot;Auto-renew&quot;,&quot;No&quot;],[&quot;Payment terms&quot;,&quot;Net 45&quot;],[&quot;Support SLA&quot;,&quot;Premium&quot;]],&quot;usage&quot;:{&quot;name&quot;:&quot;Northwind 2025-2027&quot;,&quot;start&quot;:&quot;2025-04-01&quot;,&quot;end&quot;:&quot;2027-03-31&quot;,&quot;cap&quot;:2000000,&quot;used&quot;:1620000,&quot;estimated&quot;:2400000,&quot;pricePerOrder&quot;:0.15,&quot;overagePrice&quot;:0.19,&quot;estOverage&quot;:76000,&quot;termElapsedPct&quot;:68,&quot;unit&quot;:&quot;orders&quot;},&quot;flags&quot;:[{&quot;k&quot;:&quot;Health&quot;,&quot;v&quot;:&quot;Healthy&quot;,&quot;tone&quot;:&quot;good&quot;},{&quot;k&quot;:&quot;Low Volume&quot;,&quot;v&quot;:&quot;Yes&quot;,&quot;tone&quot;:&quot;warning&quot;,&quot;note&quot;:&quot;Set in 2024; usage now runs ahead of the cap&quot;},{&quot;k&quot;:&quot;Strong champion&quot;,&quot;v&quot;:&quot;Yes&quot;,&quot;tone&quot;:&quot;good&quot;},{&quot;k&quot;:&quot;Exploring competitors&quot;,&quot;v&quot;:&quot;No&quot;,&quot;tone&quot;:&quot;neutral&quot;}],&quot;opps&quot;:[{&quot;name&quot;:&quot;Northwind - Renewal 2027&quot;,&quot;type&quot;:&quot;Renewal&quot;,&quot;stage&quot;:&quot;Discovery&quot;,&quot;open&quot;:true,&quot;probability&quot;:20,&quot;amount&quot;:410000,&quot;close&quot;:&quot;2027-04-01&quot;},{&quot;name&quot;:&quot;Northwind - Click &amp; Collect add-on&quot;,&quot;type&quot;:&quot;Expansion&quot;,&quot;stage&quot;:&quot;Proposal&quot;,&quot;open&quot;:true,&quot;probability&quot;:40,&quot;amount&quot;:48000,&quot;close&quot;:&quot;2027-02-15&quot;},{&quot;name&quot;:&quot;Northwind - Route planning pilot&quot;,&quot;type&quot;:&quot;Expansion&quot;,&quot;stage&quot;:&quot;Closed Lost&quot;,&quot;open&quot;:false,&quot;probability&quot;:0,&quot;amount&quot;:30000,&quot;close&quot;:&quot;2026-06-30&quot;}]},&quot;health&quot;:{&quot;title&quot;:&quot;Customer health&quot;,&quot;score&quot;:8,&quot;outOf&quot;:10,&quot;category&quot;:&quot;healthy&quot;,&quot;summary&quot;:&quot;Engaged operations team and a strong sponsor. Volume is growing; the open question is price at renewal.&quot;,&quot;reachMax&quot;:5,&quot;reach&quot;:[{&quot;k&quot;:&quot;Relationship&quot;,&quot;v&quot;:5,&quot;note&quot;:&quot;Monthly exec call held since March&quot;},{&quot;k&quot;:&quot;Engagement&quot;,&quot;v&quot;:4,&quot;note&quot;:&quot;Weekly ops call; QBR attended by the COO&quot;},{&quot;k&quot;:&quot;Actions&quot;,&quot;v&quot;:3,&quot;note&quot;:&quot;Two overdue actions on their side (store hours data)&quot;},{&quot;k&quot;:&quot;Customer value&quot;,&quot;v&quot;:4,&quot;note&quot;:&quot;On-time rate up from 88% to 94% since go-live&quot;},{&quot;k&quot;:&quot;Horizons&quot;,&quot;v&quot;:3,&quot;note&quot;:&quot;Click &amp; Collect proposal open; route planning pilot lost&quot;}],&quot;pulse&quot;:[{&quot;d&quot;:&quot;2026-08-03&quot;,&quot;v&quot;:104},{&quot;d&quot;:&quot;2026-09-07&quot;,&quot;v&quot;:109},{&quot;d&quot;:&quot;2026-10-05&quot;,&quot;v&quot;:114},{&quot;d&quot;:&quot;2026-11-02&quot;,&quot;v&quot;:118},{&quot;d&quot;:&quot;2026-11-30&quot;,&quot;v&quot;:120}],&quot;pulseLabel&quot;:&quot;CSM forecast of year-end usage&quot;,&quot;pulseSuffix&quot;:&quot;%&quot;,&quot;pulseNote&quot;:&quot;Manual estimate from weekly pulse checks. Opinion, not measurement: usage comes from the contract record.&quot;,&quot;pulseRef&quot;:{&quot;v&quot;:100,&quot;label&quot;:&quot;commitment&quot;},&quot;plan&quot;:{&quot;title&quot;:&quot;Account plan - September 2026&quot;,&quot;author&quot;:&quot;Priya Shah&quot;,&quot;date&quot;:&quot;2026-09-14&quot;,&quot;mission&quot;:&quot;Make Northwind the reference grocery account for multi-carrier delivery.&quot;,&quot;pillars&quot;:[&quot;Second carrier live in all 40 stores&quot;,&quot;Click &amp; Collect signed&quot;,&quot;Renewal at current price per order&quot;],&quot;notes&quot;:[[&quot;Sponsor&quot;,&quot;COO is the champion; procurement joins from February&quot;],[&quot;Risk&quot;,&quot;Price pressure expected at renewal&quot;]]},&quot;resolved&quot;:[{&quot;k&quot;:&quot;Pickup scan missing for MetroDash&quot;,&quot;v&quot;:&quot;Flagged as blocking in the October QBR deck; NW-412 resolved 2026-11-20 and MetroDash live 2026-11-24&quot;}],&quot;cases&quot;:[{&quot;id&quot;:&quot;00041277&quot;,&quot;title&quot;:&quot;Driver ETA not shown in customer SMS&quot;,&quot;status&quot;:&quot;Open since 2 Dec&quot;}],&quot;projects&quot;:[{&quot;name&quot;:&quot;MetroDash rollout&quot;,&quot;status&quot;:&quot;On Track&quot;},{&quot;name&quot;:&quot;Click &amp; Collect&quot;,&quot;status&quot;:&quot;Scoping&quot;}],&quot;useCase&quot;:[{&quot;group&quot;:&quot;Deliver from&quot;,&quot;items&quot;:[[&quot;Store&quot;,true],[&quot;Dark store&quot;,true],[&quot;Warehouse&quot;,false]]},{&quot;group&quot;:&quot;Fleet&quot;,&quot;items&quot;:[[&quot;Own drivers&quot;,true],[&quot;Carriers&quot;,true]]}],&quot;gaps&quot;:[{&quot;k&quot;:&quot;NPS&quot;,&quot;v&quot;:&quot;Two responses ever (9 and 7, 2025). Too few to read.&quot;},{&quot;k&quot;:&quot;Low Volume flag&quot;,&quot;v&quot;:&quot;Still set although usage is 81% of cap; ask the CSM to clear it.&quot;}]},&quot;milestones&quot;:[{&quot;date&quot;:&quot;2026-11-24&quot;,&quot;label&quot;:&quot;MetroDash live in 14 stores&quot;,&quot;risk&quot;:&quot;done&quot;},{&quot;date&quot;:&quot;2026-12-15&quot;,&quot;label&quot;:&quot;Holiday peak freeze starts&quot;,&quot;detail&quot;:&quot;No config changes until 2027-01-05.&quot;,&quot;risk&quot;:&quot;medium&quot;},{&quot;date&quot;:&quot;2027-01-18&quot;,&quot;label&quot;:&quot;MetroDash phase 2 (26 stores)&quot;,&quot;detail&quot;:&quot;Waiting for store hours data from Northwind.&quot;,&quot;risk&quot;:&quot;medium&quot;},{&quot;date&quot;:&quot;2027-02-15&quot;,&quot;label&quot;:&quot;Click &amp; Collect decision&quot;,&quot;risk&quot;:&quot;low&quot;},{&quot;date&quot;:&quot;2027-04-01&quot;,&quot;label&quot;:&quot;Contract renewal&quot;,&quot;detail&quot;:&quot;Deal still at Discovery.&quot;,&quot;risk&quot;:&quot;high&quot;}],&quot;volume&quot;:{&quot;title&quot;:&quot;Order volume&quot;,&quot;note&quot;:&quot;Orders counted per contract term. The current term is two years.&quot;,&quot;terms&quot;:[{&quot;name&quot;:&quot;Northwind 2023-2024&quot;,&quot;start&quot;:&quot;2023-04-01&quot;,&quot;end&quot;:&quot;2024-03-31&quot;,&quot;used&quot;:410000,&quot;cap&quot;:500000},{&quot;name&quot;:&quot;Northwind 2024-2025&quot;,&quot;start&quot;:&quot;2024-04-01&quot;,&quot;end&quot;:&quot;2025-03-31&quot;,&quot;used&quot;:690000,&quot;cap&quot;:750000},{&quot;name&quot;:&quot;Northwind 2025-2027&quot;,&quot;start&quot;:&quot;2025-04-01&quot;,&quot;end&quot;:&quot;2027-03-31&quot;,&quot;used&quot;:1620000,&quot;cap&quot;:2000000,&quot;active&quot;:true}],&quot;forecast&quot;:{&quot;title&quot;:&quot;Customer holiday forecast&quot;,&quot;sub&quot;:&quot;Shared in the October QBR&quot;,&quot;points&quot;:[{&quot;label&quot;:&quot;Oct&quot;,&quot;n&quot;:82000},{&quot;label&quot;:&quot;Nov&quot;,&quot;n&quot;:95000},{&quot;label&quot;:&quot;Dec&quot;,&quot;n&quot;:128000},{&quot;label&quot;:&quot;Jan&quot;,&quot;n&quot;:76000}],&quot;reference&quot;:{&quot;label&quot;:&quot;Sep actual&quot;,&quot;n&quot;:74000}}},&quot;projects&quot;:[{&quot;name&quot;:&quot;MetroDash rollout&quot;,&quot;status&quot;:&quot;Phase 1 live&quot;,&quot;health&quot;:&quot;good&quot;,&quot;owner&quot;:&quot;Jordan Blake&quot;,&quot;summary&quot;:&quot;Second carrier next to SwiftCourier, to cut late orders at peak.&quot;,&quot;detail&quot;:&quot;14 stores live since 24 Nov; 26 more planned for 18 Jan.&quot;,&quot;jira&quot;:[&quot;NW-412&quot;,&quot;NW-430&quot;]},{&quot;name&quot;:&quot;Customer notifications&quot;,&quot;status&quot;:&quot;Bug open&quot;,&quot;health&quot;:&quot;warning&quot;,&quot;owner&quot;:&quot;Support&quot;,&quot;summary&quot;:&quot;ETA missing from the &#x27;on the way&#x27; text for some orders.&quot;,&quot;detail&quot;:&quot;Case 00041277; affects orders reassigned between carriers.&quot;,&quot;jira&quot;:[&quot;NW-441&quot;]},{&quot;name&quot;:&quot;Click &amp; Collect&quot;,&quot;status&quot;:&quot;Scoping&quot;,&quot;health&quot;:&quot;good&quot;,&quot;owner&quot;:&quot;Priya Shah&quot;,&quot;summary&quot;:&quot;Store pickup slots in the same app; proposal sent.&quot;,&quot;jira&quot;:[&quot;NW-436&quot;]},{&quot;name&quot;:&quot;Reporting&quot;,&quot;status&quot;:&quot;Delivered&quot;,&quot;health&quot;:&quot;good&quot;,&quot;owner&quot;:&quot;Jordan Blake&quot;,&quot;summary&quot;:&quot;Weekly carrier performance email to the ops team.&quot;,&quot;detail&quot;:&quot;Running since September.&quot;},{&quot;name&quot;:&quot;Store data quality&quot;,&quot;status&quot;:&quot;Waiting on customer&quot;,&quot;health&quot;:&quot;serious&quot;,&quot;owner&quot;:&quot;Northwind ops&quot;,&quot;summary&quot;:&quot;Opening hours missing for 9 stores; blocks phase 2.&quot;,&quot;jira&quot;:[&quot;NW-438&quot;]}],&quot;jira&quot;:{&quot;query&quot;:&quot;text ~ \&quot;Northwind\&quot;&quot;,&quot;pulled&quot;:&quot;2026-12-08&quot;,&quot;totals&quot;:{&quot;matched&quot;:64},&quot;issues&quot;:[{&quot;key&quot;:&quot;NW-441&quot;,&quot;summary&quot;:&quot;ETA missing from SMS after carrier reassignment&quot;,&quot;status&quot;:&quot;In Progress&quot;,&quot;cat&quot;:&quot;indeterminate&quot;,&quot;type&quot;:&quot;Customer Bug&quot;,&quot;priority&quot;:&quot;High&quot;,&quot;assignee&quot;:&quot;Dana Cole&quot;,&quot;created&quot;:&quot;2026-12-02&quot;,&quot;updated&quot;:&quot;2026-12-07&quot;,&quot;resolved&quot;:null,&quot;workstream&quot;:&quot;Customer notifications&quot;,&quot;relevance&quot;:&quot;core&quot;},{&quot;key&quot;:&quot;NW-438&quot;,&quot;summary&quot;:&quot;Import opening hours for 9 stores&quot;,&quot;status&quot;:&quot;Waiting for customer&quot;,&quot;cat&quot;:&quot;indeterminate&quot;,&quot;type&quot;:&quot;Task&quot;,&quot;priority&quot;:&quot;High&quot;,&quot;assignee&quot;:null,&quot;created&quot;:&quot;2026-11-18&quot;,&quot;updated&quot;:&quot;2026-12-01&quot;,&quot;resolved&quot;:null,&quot;workstream&quot;:&quot;Store data quality&quot;,&quot;relevance&quot;:&quot;core&quot;},{&quot;key&quot;:&quot;NW-436&quot;,&quot;summary&quot;:&quot;Click &amp; Collect: slot capacity per store&quot;,&quot;status&quot;:&quot;To Do&quot;,&quot;cat&quot;:&quot;new&quot;,&quot;type&quot;:&quot;Story&quot;,&quot;priority&quot;:&quot;Medium&quot;,&quot;assignee&quot;:null,&quot;created&quot;:&quot;2026-11-10&quot;,&quot;updated&quot;:&quot;2026-11-28&quot;,&quot;resolved&quot;:null,&quot;workstream&quot;:&quot;Click &amp; Collect&quot;,&quot;relevance&quot;:&quot;core&quot;},{&quot;key&quot;:&quot;NW-430&quot;,&quot;summary&quot;:&quot;MetroDash phase 2 store list&quot;,&quot;status&quot;:&quot;In Progress&quot;,&quot;cat&quot;:&quot;indeterminate&quot;,&quot;type&quot;:&quot;Task&quot;,&quot;priority&quot;:&quot;Medium&quot;,&quot;assignee&quot;:&quot;Jordan Blake&quot;,&quot;created&quot;:&quot;2026-11-02&quot;,&quot;updated&quot;:&quot;2026-12-05&quot;,&quot;resolved&quot;:null,&quot;workstream&quot;:&quot;MetroDash rollout&quot;,&quot;relevance&quot;:&quot;core&quot;},{&quot;key&quot;:&quot;NW-427&quot;,&quot;summary&quot;:&quot;Carrier webhook retries slow under load&quot;,&quot;status&quot;:&quot;To Do&quot;,&quot;cat&quot;:&quot;new&quot;,&quot;type&quot;:&quot;Bug&quot;,&quot;priority&quot;:&quot;Low&quot;,&quot;assignee&quot;:null,&quot;created&quot;:&quot;2026-10-21&quot;,&quot;updated&quot;:&quot;2026-11-15&quot;,&quot;resolved&quot;:null,&quot;workstream&quot;:&quot;Platform&quot;,&quot;relevance&quot;:&quot;peripheral&quot;},{&quot;key&quot;:&quot;NW-412&quot;,&quot;summary&quot;:&quot;MetroDash pickup scan not recorded&quot;,&quot;status&quot;:&quot;Done&quot;,&quot;cat&quot;:&quot;done&quot;,&quot;type&quot;:&quot;Customer Bug&quot;,&quot;priority&quot;:&quot;Highest&quot;,&quot;assignee&quot;:&quot;Dana Cole&quot;,&quot;created&quot;:&quot;2026-10-06&quot;,&quot;updated&quot;:&quot;2026-11-20&quot;,&quot;resolved&quot;:&quot;2026-11-20&quot;,&quot;workstream&quot;:&quot;MetroDash rollout&quot;,&quot;relevance&quot;:&quot;core&quot;},{&quot;key&quot;:&quot;NW-398&quot;,&quot;summary&quot;:&quot;Weekly carrier performance email&quot;,&quot;status&quot;:&quot;Done&quot;,&quot;cat&quot;:&quot;done&quot;,&quot;type&quot;:&quot;Story&quot;,&quot;priority&quot;:&quot;Medium&quot;,&quot;assignee&quot;:&quot;Jordan Blake&quot;,&quot;created&quot;:&quot;2026-08-12&quot;,&quot;updated&quot;:&quot;2026-09-08&quot;,&quot;resolved&quot;:&quot;2026-09-08&quot;,&quot;workstream&quot;:&quot;Reporting&quot;,&quot;relevance&quot;:&quot;core&quot;}]},&quot;risks&quot;:[{&quot;sev&quot;:&quot;serious&quot;,&quot;title&quot;:&quot;Renewal deal stalled at Discovery&quot;,&quot;detail&quot;:&quot;No stage change since 2026-09-14; renewal 2027-04-01; procurement joins in February (account plan, 2026-09-14).&quot;,&quot;action&quot;:&quot;Book the commercial review with the COO before 15 Dec.&quot;,&quot;sources&quot;:[&quot;Salesforce&quot;,&quot;Account plan&quot;]},{&quot;sev&quot;:&quot;serious&quot;,&quot;title&quot;:&quot;Phase 2 blocked by missing store hours&quot;,&quot;detail&quot;:&quot;9 stores have no opening hours (NW-438, waiting for customer since 2026-11-18). Phase 2 is set for 2027-01-18.&quot;,&quot;action&quot;:&quot;Ask the ops lead for the hours file at Thursday&#x27;s ops call.&quot;,&quot;sources&quot;:[&quot;Jira&quot;,&quot;Fathom&quot;]},{&quot;sev&quot;:&quot;warning&quot;,&quot;title&quot;:&quot;Overage invoice may surprise the customer&quot;,&quot;detail&quot;:&quot;Estimated 400K orders over the cap by term end, about EUR 76,000 (Salesforce contracted usage, 2026-12-08).&quot;,&quot;action&quot;:&quot;Raise the forecast with the CSM before the renewal talk.&quot;,&quot;sources&quot;:[&quot;Salesforce&quot;]}],&quot;people&quot;:[{&quot;group&quot;:&quot;Customer&quot;,&quot;people&quot;:[{&quot;name&quot;:&quot;Taylor Reed&quot;,&quot;role&quot;:&quot;COO, executive sponsor&quot;},{&quot;name&quot;:&quot;Chris Novak&quot;,&quot;role&quot;:&quot;Head of last-mile operations&quot;,&quot;note&quot;:&quot;Day-to-day contact&quot;},{&quot;name&quot;:&quot;Morgan Hale&quot;,&quot;role&quot;:&quot;Former IT lead&quot;,&quot;stale&quot;:true,&quot;note&quot;:&quot;Left in October; still listed as technical contact in Salesforce&quot;}]},{&quot;group&quot;:&quot;Our team&quot;,&quot;people&quot;:[{&quot;name&quot;:&quot;Jordan Blake&quot;,&quot;role&quot;:&quot;Solution Architect&quot;},{&quot;name&quot;:&quot;Priya Shah&quot;,&quot;role&quot;:&quot;Customer Success Manager&quot;}]},{&quot;group&quot;:&quot;Carriers&quot;,&quot;people&quot;:[{&quot;name&quot;:&quot;SwiftCourier partner team&quot;,&quot;role&quot;:&quot;Carrier&quot;},{&quot;name&quot;:&quot;MetroDash integrations&quot;,&quot;role&quot;:&quot;Carrier&quot;}]}],&quot;sources&quot;:[{&quot;name&quot;:&quot;Salesforce&quot;,&quot;status&quot;:&quot;live&quot;,&quot;detail&quot;:&quot;Account, opportunities, contracted usage, cases&quot;},{&quot;name&quot;:&quot;Vitally&quot;,&quot;status&quot;:&quot;live&quot;,&quot;detail&quot;:&quot;Health score, pulse checks, account plan&quot;},{&quot;name&quot;:&quot;Jira&quot;,&quot;status&quot;:&quot;live&quot;,&quot;detail&quot;:&quot;64 issues matched; 5 open&quot;},{&quot;name&quot;:&quot;Confluence&quot;,&quot;status&quot;:&quot;partial&quot;,&quot;detail&quot;:&quot;Technical pages current; contacts block out of date&quot;,&quot;gap&quot;:&quot;Contacts not trusted&quot;},{&quot;name&quot;:&quot;Slack&quot;,&quot;status&quot;:&quot;live&quot;,&quot;detail&quot;:&quot;Primary channel, last 90 days&quot;},{&quot;name&quot;:&quot;Gmail and Calendar&quot;,&quot;status&quot;:&quot;live&quot;,&quot;detail&quot;:&quot;Threads and meetings with the customer domain&quot;},{&quot;name&quot;:&quot;Google Drive&quot;,&quot;status&quot;:&quot;live&quot;,&quot;detail&quot;:&quot;Account plan, QBR deck&quot;},{&quot;name&quot;:&quot;Fathom&quot;,&quot;status&quot;:&quot;missing&quot;,&quot;detail&quot;:&quot;Recorder not connected this run&quot;,&quot;gap&quot;:&quot;Last two ops calls not read&quot;}]};&lt;/script&gt;
+&lt;script&gt;
+
+(function () {
+  &#x27;use strict&#x27;;
+  const D = window.DASHBOARD || {};
+  const M = D.meta || {};
+  const app = document.getElementById(&#x27;app&#x27;);
+  if (!app) return;
+
+  
+  const el = (tag, cls, txt) =&gt; { const n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = String(txt); return n; };
+  const add = (parent, ...kids) =&gt; { kids.forEach(k =&gt; k &amp;&amp; parent.appendChild(k)); return parent; };
+  const nf = n =&gt; (typeof n === &#x27;number&#x27; ? n.toLocaleString(&#x27;en-US&#x27;) : String(n ?? &#x27;&#x27;));
+  const compact = n =&gt; n &gt;= 1e6 ? (n / 1e6).toFixed(n &gt;= 1e7 ? 0 : 1).replace(/\.0$/, &#x27;&#x27;) + &#x27;M&#x27; : n &gt;= 1000 ? Math.round(n / 1000) + &#x27;K&#x27; : String(Math.round(n));
+  const money = n =&gt; n &gt;= 1e6 ? &#x27;$&#x27; + (n / 1e6).toFixed(2) + &#x27;M&#x27; : n &gt;= 1000 ? &#x27;$&#x27; + Math.round(n / 1000) + &#x27;K&#x27; : &#x27;$&#x27; + nf(n);
+  const MON = [&#x27;Jan&#x27;, &#x27;Feb&#x27;, &#x27;Mar&#x27;, &#x27;Apr&#x27;, &#x27;May&#x27;, &#x27;Jun&#x27;, &#x27;Jul&#x27;, &#x27;Aug&#x27;, &#x27;Sep&#x27;, &#x27;Oct&#x27;, &#x27;Nov&#x27;, &#x27;Dec&#x27;];
+  const ymLabel = ym =&gt; MON[+ym.slice(5, 7) - 1] + &quot; &#x27;&quot; + ym.slice(2, 4);
+  const parseD = s =&gt; new Date(s + &#x27;T00:00:00Z&#x27;);
+  const fmtD = s =&gt; parseD(s).toLocaleDateString(&#x27;en-GB&#x27;, { day: &#x27;numeric&#x27;, month: &#x27;short&#x27;, year: &#x27;numeric&#x27;, timeZone: &#x27;UTC&#x27; });
+  const fmtDshort = s =&gt; parseD(s).toLocaleDateString(&#x27;en-GB&#x27;, { day: &#x27;numeric&#x27;, month: &#x27;short&#x27;, timeZone: &#x27;UTC&#x27; });
+  const now = new Date(); const TODAY = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  const daysFrom = s =&gt; Math.round((parseD(s) - TODAY) / 86400000);
+  const relDays = d =&gt; d === 0 ? &#x27;today&#x27; : d &gt; 0 ? &#x27;in &#x27; + d + (d === 1 ? &#x27; day&#x27; : &#x27; days&#x27;) : Math.abs(d) + (d === -1 ? &#x27; day ago&#x27; : &#x27; days ago&#x27;);
+  const safeUrl = u =&gt; (typeof u === &#x27;string&#x27; &amp;&amp; /^https:\/\//.test(u)) ? u : null;
+  const store = {
+    get(k) { try { return JSON.parse(localStorage.getItem(&#x27;cad:&#x27; + (M.client || &#x27;&#x27;) + &#x27;:&#x27; + k)); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(&#x27;cad:&#x27; + (M.client || &#x27;&#x27;) + &#x27;:&#x27; + k, JSON.stringify(v)); } catch (e) {  } }
+  };
+  const has = v =&gt; Array.isArray(v) ? v.length &gt; 0 : v &amp;&amp; typeof v === &#x27;object&#x27; ? Object.keys(v).length &gt; 0 : !!v;
+
+  
+  const NS = &#x27;http://www.w3.org/2000/svg&#x27;;
+  function svg(tag, attrs, style) {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (style) n.setAttribute(&#x27;style&#x27;, style);
+    return n;
+  }
+  function stext(x, y, str, o = {}) {
+    const t = svg(&#x27;text&#x27;, { x, y, &#x27;text-anchor&#x27;: o.anchor || &#x27;start&#x27;, &#x27;font-size&#x27;: o.size || 11 },
+      &#x27;fill:var(&#x27; + (o.color || &#x27;--ink-3&#x27;) + &#x27;);&#x27; + (o.bold ? &#x27;font-weight:600;&#x27; : &#x27;&#x27;) + (o.tab ? &#x27;font-variant-numeric:tabular-nums;&#x27; : &#x27;&#x27;));
+    t.textContent = str; return t;
+  }
+  function niceScale(v, n = 5) {
+    if (!(v &gt; 0)) return { max: 1, step: 0.2 };
+    const raw = v / n, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
+    const step = [1, 2, 2.5, 5, 10].find(x =&gt; x &gt;= m) * p;
+    return { max: Math.ceil(v / step - 1e-9) * step, step };
+  }
+  function gridY(s, max, step, y, mL, xEnd, fmt, size) {
+    for (let t = 0; t &lt;= max + step / 1e6; t += step) {
+      s.appendChild(svg(&#x27;line&#x27;, { x1: mL, x2: xEnd, y1: y(t), y2: y(t), &#x27;stroke-width&#x27;: 1 }, &#x27;stroke:var(&#x27; + (t ? &#x27;--grid&#x27; : &#x27;--rule&#x27;) + &#x27;)&#x27;));
+      s.appendChild(stext(mL - 8, y(t) + 4, fmt(t), { anchor: &#x27;end&#x27;, size: size || 10.5, tab: true }));
+    }
+  }
+  function roundTop(x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, h, w / 2));
+    return `M${x},${y + h} L${x},${y + r} Q${x},${y} ${x + r},${y} L${x + w - r},${y} Q${x + w},${y} ${x + w},${y + r} L${x + w},${y + h} Z`;
+  }
+  function roundRight(x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, w, h / 2));
+    return `M${x},${y} L${x + w - r},${y} Q${x + w},${y} ${x + w},${y + r} L${x + w},${y + h - r} Q${x + w},${y + h} ${x + w - r},${y + h} L${x},${y + h} Z`;
+  }
+
+  
+  const tip = el(&#x27;div&#x27;); tip.id = &#x27;tip&#x27;; tip.setAttribute(&#x27;role&#x27;, &#x27;status&#x27;); document.body.appendChild(tip);
+  function showTip(e, title, rows) {
+    tip.textContent = &#x27;&#x27;;
+    add(tip, el(&#x27;div&#x27;, &#x27;tt&#x27;, title));
+    rows.forEach(r =&gt; {
+      const row = el(&#x27;div&#x27;, &#x27;row&#x27;);
+      const k = el(&#x27;span&#x27;, &#x27;k&#x27;); k.style.background = &#x27;var(&#x27; + r.color + &#x27;)&#x27;;
+      add(row, k, el(&#x27;span&#x27;, &#x27;v&#x27;, r.value), el(&#x27;span&#x27;, &#x27;n&#x27;, r.name));
+      tip.appendChild(row);
+    });
+    tip.style.opacity = 1;
+    const rect = e.clientX != null ? { x: e.clientX, y: e.clientY } : (() =&gt; { const b = e.target.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top }; })();
+    let x = rect.x + 14, y = rect.y + 14;
+    if (x + 290 &gt; innerWidth) x = rect.x - 290;
+    if (y + 120 &gt; innerHeight) y = rect.y - 120;
+    tip.style.left = Math.max(8, x) + &#x27;px&#x27;; tip.style.top = Math.max(8, y) + &#x27;px&#x27;;
+  }
+  const hideTip = () =&gt; { tip.style.opacity = 0; };
+  function hit(svgRoot, attrs, title, rows) {
+    const r = svg(&#x27;rect&#x27;, Object.assign({ fill: &#x27;transparent&#x27;, tabindex: 0 }, attrs), &#x27;cursor:pointer;outline:none&#x27;);
+    r.setAttribute(&#x27;aria-label&#x27;, title + &#x27;: &#x27; + rows.map(x =&gt; x.value + &#x27; &#x27; + x.name).join(&#x27;, &#x27;));
+    r.addEventListener(&#x27;pointermove&#x27;, e =&gt; showTip(e, title, rows));
+    r.addEventListener(&#x27;pointerleave&#x27;, hideTip);
+    r.addEventListener(&#x27;focus&#x27;, e =&gt; showTip(e, title, rows));
+    r.addEventListener(&#x27;blur&#x27;, hideTip);
+    svgRoot.appendChild(r);
+  }
+
+  
+  const sections = [];
+  function section(id, title, note) {
+    const s = el(&#x27;section&#x27;); s.id = id;
+    const h = el(&#x27;div&#x27;, &#x27;sec-head&#x27;); add(h, el(&#x27;h2&#x27;, null, title)); s.appendChild(h);
+    if (note) s.appendChild(el(&#x27;p&#x27;, &#x27;sec-note&#x27;, note));
+    sections.push({ id, title }); app.appendChild(s); return s;
+  }
+  function card(cls) { return el(&#x27;div&#x27;, &#x27;card&#x27; + (cls ? &#x27; &#x27; + cls : &#x27;&#x27;)); }
+  function tableView(head, rows, numericFrom = 1) {
+    const box = el(&#x27;div&#x27;, &#x27;tblview&#x27;); box.hidden = true;
+    const t = el(&#x27;table&#x27;); const th = el(&#x27;thead&#x27;); const tr = el(&#x27;tr&#x27;);
+    head.forEach((h, i) =&gt; tr.appendChild(el(&#x27;th&#x27;, i &gt;= numericFrom ? &#x27;num&#x27; : &#x27;&#x27;, h)));
+    add(th, tr); t.appendChild(th);
+    const tb = el(&#x27;tbody&#x27;);
+    rows.forEach(r =&gt; { const row = el(&#x27;tr&#x27;); r.forEach((v, i) =&gt; row.appendChild(el(&#x27;td&#x27;, i &gt;= numericFrom ? &#x27;num&#x27; : &#x27;&#x27;, v))); tb.appendChild(row); });
+    t.appendChild(tb); box.appendChild(t); return box;
+  }
+  function chartCard(title, sub, tv) {
+    const c = card();
+    const head = el(&#x27;div&#x27;, &#x27;chart-head&#x27;);
+    const left = el(&#x27;div&#x27;); add(left, el(&#x27;h3&#x27;, null, title)); if (sub) left.appendChild(el(&#x27;div&#x27;, &#x27;muted small&#x27;, sub));
+    head.appendChild(left);
+    if (tv) {
+      const b = el(&#x27;button&#x27;, &#x27;tv&#x27;, &#x27;Table view&#x27;); b.type = &#x27;button&#x27;;
+      b.addEventListener(&#x27;click&#x27;, () =&gt; { tv.hidden = !tv.hidden; b.textContent = tv.hidden ? &#x27;Table view&#x27; : &#x27;Hide table&#x27;; });
+      head.appendChild(b);
+    }
+    c.appendChild(head); return c;
+  }
+  function legend(items) {
+    const l = el(&#x27;div&#x27;, &#x27;legend&#x27;);
+    items.forEach(([label, v]) =&gt; { const s = el(&#x27;span&#x27;); const w = el(&#x27;i&#x27;, &#x27;swatch&#x27;); w.style.background = &#x27;var(&#x27; + v + &#x27;)&#x27;; add(s, w, document.createTextNode(label)); l.appendChild(s); });
+    return l;
+  }
+  function pairList(rows, keyClass) {
+    const box = el(&#x27;div&#x27;, &#x27;stack&#x27;);
+    rows.forEach(([k, v]) =&gt; { const r = el(&#x27;div&#x27;); add(r, el(&#x27;div&#x27;, keyClass || &#x27;&#x27;, k)); const d = el(&#x27;div&#x27;, &#x27;sec2 small&#x27;, v); d.style.marginTop = &#x27;2px&#x27;; r.appendChild(d); box.appendChild(r); });
+    return box;
+  }
+
+  
+  function stackedColumns(rows, keys, opts) {
+    const W = 1000, H = 340, mL = 58, mR = 14, mT = 38, mB = 46, pw = W - mL - mR, ph = H - mT - mB;
+    const total = r =&gt; keys.reduce((s, k) =&gt; s + (r[k[0]] || 0), 0);
+    const { max, step: ys } = niceScale(Math.max(...rows.map(total)));
+    const y = v =&gt; mT + ph - (v / max) * ph;
+    const band = pw / rows.length, bw = Math.min(20, band * 0.62);
+    const s = svg(&#x27;svg&#x27;, { viewBox: `0 0 ${W} ${H}`, class: &#x27;chart&#x27;, role: &#x27;img&#x27;, &#x27;aria-label&#x27;: opts.aria });
+    gridY(s, max, ys, y, mL, W - mR, compact, 11.5);
+    const step = Math.max(1, Math.ceil(rows.length / 12));
+    let peak = 0; rows.forEach((r, i) =&gt; { if (total(r) &gt; total(rows[peak])) peak = i; });
+    rows.forEach((r, i) =&gt; {
+      const cx = mL + band * i + band / 2, x = cx - bw / 2; let base = mT + ph;
+      const op = r.partial ? &#x27;opacity:.5;&#x27; : &#x27;&#x27;;
+      keys.forEach(([k, color], ki) =&gt; {
+        const h = ((r[k] || 0) / max) * ph; if (h &lt; 0.5) return;
+        const top = ki === keys.length - 1 || keys.slice(ki + 1).every(([kk]) =&gt; !(r[kk] &gt; 0));
+        const yTop = base - h;
+        if (top) s.appendChild(svg(&#x27;path&#x27;, { d: roundTop(x, yTop, bw, h, 3) }, &#x27;fill:var(&#x27; + color + &#x27;);&#x27; + op));
+        else s.appendChild(svg(&#x27;rect&#x27;, { x, y: yTop, width: bw, height: h }, &#x27;fill:var(&#x27; + color + &#x27;);&#x27; + op));
+        base = yTop - 2; 
+      });
+      hit(s, { x: mL + band * i, y: mT, width: band, height: ph },
+        ymLabel(r.ym) + (r.partial ? &#x27; (partial month)&#x27; : &#x27;&#x27;),
+        keys.map(([k, c, name]) =&gt; ({ color: c, value: nf(r[k] || 0), name })).concat(opts.extraTip ? opts.extraTip(r) : []));
+      if ((rows.length - 1 - i) % step === 0) s.appendChild(stext(cx, H - mB + 18, ymLabel(r.ym), { anchor: &#x27;middle&#x27;, size: 10.5 }));
+    });
+    const pcx = mL + band * peak + band / 2;
+    s.appendChild(stext(pcx, y(total(rows[peak])) - 26, &#x27;peak&#x27;, { anchor: &#x27;middle&#x27;, size: 10.5 }));
+    s.appendChild(stext(pcx, y(total(rows[peak])) - 11, nf(total(rows[peak])), { anchor: &#x27;middle&#x27;, size: 12, bold: true, color: &#x27;--ink&#x27;, tab: true }));
+    if (opts.foot) s.appendChild(stext(mL, H - 6, opts.foot, { size: 10.5 }));
+    return s;
+  }
+
+  function lineChart(points, o) {
+    const W = 500, H = 250, mL = 46, mR = 52, mT = 22, mB = 42, pw = W - mL - mR, ph = H - mT - mB;
+    const vals = points.map(p =&gt; p.v).concat(o.ref ? [o.ref.v] : []);
+    const { max, step: ys } = niceScale(Math.max(...vals) * 1.08, 4);
+    const y = v =&gt; mT + ph - (v / max) * ph;
+    const x = i =&gt; points.length === 1 ? mL + pw / 2 : mL + (pw / (points.length - 1)) * i;
+    const s = svg(&#x27;svg&#x27;, { viewBox: `0 0 ${W} ${H}`, class: &#x27;chart&#x27;, role: &#x27;img&#x27;, &#x27;aria-label&#x27;: o.aria });
+    const tickFmt = o.tickFmt || (o.fmt ? (t =&gt; o.fmt(t).replace(/\.0(?=\D*$)/, &#x27;&#x27;)) : compact);
+    gridY(s, max, ys, y, mL, W - mR, tickFmt);
+    if (o.ref) {
+      s.appendChild(svg(&#x27;line&#x27;, { x1: mL, x2: W - mR, y1: y(o.ref.v), y2: y(o.ref.v), &#x27;stroke-width&#x27;: 1 }, &#x27;stroke:var(--ink-3)&#x27;));
+      s.appendChild(stext(mL + 4, y(o.ref.v) - 6, o.ref.label, { size: 10.5 }));
+    }
+    s.appendChild(svg(&#x27;path&#x27;, { d: points.map((p, i) =&gt; (i ? &#x27;L&#x27; : &#x27;M&#x27;) + x(i) + &#x27;,&#x27; + y(p.v)).join(&#x27; &#x27;), fill: &#x27;none&#x27;, &#x27;stroke-width&#x27;: 2, &#x27;stroke-linejoin&#x27;: &#x27;round&#x27;, &#x27;stroke-linecap&#x27;: &#x27;round&#x27; }, &#x27;stroke:var(--series-1)&#x27;));
+    const li = points.length - 1;
+    points.forEach((p, i) =&gt; {
+      if (o.allDots || i === li) s.appendChild(svg(&#x27;circle&#x27;, { cx: x(i), cy: y(p.v), r: 4.5, &#x27;stroke-width&#x27;: 2 }, &#x27;fill:var(&#x27; + (i === li &amp;&amp; o.lastColor ? o.lastColor : &#x27;--series-1&#x27;) + &#x27;);stroke:var(--surface)&#x27;));
+      if (o.allLabels || i === li) {
+        const anchor = i === li ? (o.allLabels ? &#x27;end&#x27; : &#x27;start&#x27;) : i === 0 ? &#x27;start&#x27; : &#x27;middle&#x27;;
+        const lx = i === li &amp;&amp; !o.allLabels ? x(i) + 9 : x(i);
+        const ly = i === li &amp;&amp; !o.allLabels ? y(p.v) + 4 : (y(p.v) &lt; mT + 24 ? y(p.v) + 20 : y(p.v) - 11);
+        s.appendChild(stext(lx, ly, (o.fmt || compact)(p.v), { anchor, size: 11, bold: true, color: &#x27;--ink&#x27;, tab: true }));
+      }
+      const w = points.length &gt; 1 ? Math.min(44, pw / (points.length - 1)) : 44;
+      hit(s, { x: x(i) - w / 2, y: mT, width: w, height: ph }, p.label, [{ color: &#x27;--series-1&#x27;, value: (o.fmt || nf)(p.v), name: o.name }]);
+    });
+    const ticks = points.length &lt;= 6 ? points.map((_, i) =&gt; i) : [0, Math.round(li / 4), Math.round(li / 2), Math.round(3 * li / 4), li];
+    [...new Set(ticks)].forEach(i =&gt; s.appendChild(stext(x(i), H - mB + 17, points[i].tick || points[i].label, { anchor: i === 0 ? &#x27;start&#x27; : i === li ? &#x27;end&#x27; : &#x27;middle&#x27;, size: 10.5 })));
+    if (o.foot) s.appendChild(stext(mL, H - 6, o.foot, { size: 10 }));
+    return s;
+  }
+
+  function columns(points, o) {
+    const W = 500, H = 250, mL = 48, mR = 18, mT = 26, mB = 42, pw = W - mL - mR, ph = H - mT - mB;
+    const { max, step: ys } = niceScale(Math.max(...points.map(p =&gt; p.n).concat(o.ref ? [o.ref.n] : [])) * 1.05);
+    const y = v =&gt; mT + ph - (v / max) * ph;
+    const band = pw / points.length, bw = Math.min(21, band * 0.5);
+    const s = svg(&#x27;svg&#x27;, { viewBox: `0 0 ${W} ${H}`, class: &#x27;chart&#x27;, role: &#x27;img&#x27;, &#x27;aria-label&#x27;: o.aria });
+    gridY(s, max, ys, y, mL, W - mR, compact);
+    if (o.ref) {
+      s.appendChild(svg(&#x27;line&#x27;, { x1: mL, x2: W - mR, y1: y(o.ref.n), y2: y(o.ref.n), &#x27;stroke-width&#x27;: 1 }, &#x27;stroke:var(--ink-3)&#x27;));
+      s.appendChild(stext(mL + 3, y(o.ref.n) - 6, o.ref.label, { size: 10.5 }));
+    }
+    points.forEach((p, i) =&gt; {
+      const cx = mL + band * i + band / 2, h = (p.n / max) * ph;
+      s.appendChild(svg(&#x27;path&#x27;, { d: roundTop(cx - bw / 2, y(p.n), bw, h, 4) }, &#x27;fill:var(--series-1)&#x27;));
+      s.appendChild(stext(cx, y(p.n) - 9, compact(p.n), { anchor: &#x27;middle&#x27;, size: 11.5, bold: true, color: &#x27;--ink&#x27; }));
+      s.appendChild(stext(cx, H - mB + 17, p.label, { anchor: &#x27;middle&#x27;, size: 10.5 }));
+      const rows = [{ color: &#x27;--series-1&#x27;, value: nf(p.n), name: o.name || &#x27;&#x27; }];
+      if (o.ref &amp;&amp; o.ref.n) rows.push({ color: &#x27;--ink-3&#x27;, value: (p.n / o.ref.n).toFixed(1) + &#x27;×&#x27;, name: &#x27;vs &#x27; + o.ref.label });
+      hit(s, { x: mL + band * i, y: mT, width: band, height: ph }, p.label, rows);
+    });
+    if (o.foot) s.appendChild(stext(mL, H - 6, o.foot, { size: 10 }));
+    return s;
+  }
+
+  function hbars(rows, o) {
+    const W = 480, rowH = 34, mL = 118, mR = 44, mT = 6, max = o.max;
+    const H = mT + rows.length * rowH + 26, pw = W - mL - mR, bh = 18;
+    const s = svg(&#x27;svg&#x27;, { viewBox: `0 0 ${W} ${H}`, class: &#x27;chart&#x27;, role: &#x27;img&#x27;, &#x27;aria-label&#x27;: o.aria });
+    for (let t = 0; t &lt;= max; t += (o.step || 1)) {
+      const x = mL + (t / max) * pw;
+      s.appendChild(svg(&#x27;line&#x27;, { x1: x, x2: x, y1: mT, y2: mT + rows.length * rowH, &#x27;stroke-width&#x27;: 1 }, &#x27;stroke:var(&#x27; + (t ? &#x27;--grid&#x27; : &#x27;--rule&#x27;) + &#x27;)&#x27;));
+      s.appendChild(stext(x, H - 8, String(t), { anchor: &#x27;middle&#x27;, size: 10.5 }));
+    }
+    rows.forEach((r, i) =&gt; {
+      const cy = mT + rowH * i + rowH / 2, w = Math.max(0, (r.v / max) * pw);
+      if (w &gt; 0) s.appendChild(svg(&#x27;path&#x27;, { d: roundRight(mL, cy - bh / 2, w, bh, 4) }, &#x27;fill:var(--series-1)&#x27;));
+      s.appendChild(stext(mL - 10, cy + 4, r.k, { anchor: &#x27;end&#x27;, size: 11.5, color: &#x27;--ink-2&#x27; }));
+      s.appendChild(stext(mL + w + 8, cy + 4, r.v + &#x27;/&#x27; + max, { size: 11.5, bold: true, color: &#x27;--ink&#x27; }));
+      hit(s, { x: mL, y: cy - rowH / 2, width: pw, height: rowH }, r.k, [{ color: &#x27;--series-1&#x27;, value: r.v + &#x27; / &#x27; + max, name: r.note || &#x27;&#x27; }]);
+    });
+    return s;
+  }
+
+  
+  const header = el(&#x27;header&#x27;, &#x27;top&#x27;);
+  const who = el(&#x27;div&#x27;, &#x27;who&#x27;);
+  add(who, el(&#x27;div&#x27;, &#x27;eyebrow&#x27;, &#x27;Account &amp; project dashboard&#x27;), el(&#x27;h1&#x27;, null, M.client || &#x27;Client&#x27;));
+  const chips = el(&#x27;div&#x27;, &#x27;chips&#x27;);
+  const chip = (k, v, mono) =&gt; { const c = el(&#x27;span&#x27;, &#x27;chip&#x27;); add(c, document.createTextNode(k + &#x27; &#x27;), el(&#x27;b&#x27;, mono ? &#x27;mono&#x27; : &#x27;&#x27;, v)); return c; };
+  if (M.env) chips.appendChild(chip(&#x27;Env&#x27;, M.env, true));
+  (M.merchants || []).forEach(m =&gt; chips.appendChild(chip(m.label || &#x27;Merchant&#x27;, String(m.id), true)));
+  (M.chips || []).forEach(c =&gt; chips.appendChild(chip(c.k, c.v, !!c.mono)));
+  who.appendChild(chips);
+  const asof = el(&#x27;div&#x27;, &#x27;asof&#x27;);
+  if (M.asOf) { add(asof, el(&#x27;div&#x27;, null, &#x27;Data as of &#x27; + fmtD(M.asOf))); }
+  if (has(M.sources)) asof.appendChild(el(&#x27;div&#x27;, null, M.sources.join(&#x27; · &#x27;)));
+  if (M.preparedFor) asof.appendChild(el(&#x27;div&#x27;, null, &#x27;Prepared for &#x27; + M.preparedFor));
+  add(header, who, asof);
+  app.appendChild(header);
+
+  if (M.example) {
+    const b = el(&#x27;div&#x27;, &#x27;banner callout info&#x27;); add(b, el(&#x27;span&#x27;, &#x27;dot info&#x27;), el(&#x27;div&#x27;, null, &#x27;Example data. This page shows the dashboard format with a past snapshot. Do not rely on any figure here.&#x27;));
+    b.style.marginTop = &#x27;14px&#x27;; app.appendChild(b);
+  } else if (M.asOf) {
+    const age = -daysFrom(M.asOf);
+    if (age &gt; 7) {
+      const b = el(&#x27;div&#x27;, &#x27;banner callout warning&#x27;); add(b, el(&#x27;span&#x27;, &#x27;dot warning&#x27;),
+        el(&#x27;div&#x27;, null, &#x27;This snapshot is &#x27; + age + &#x27; days old. Countdowns below are live; every other figure is as of &#x27; + fmtD(M.asOf) + &#x27;. Ask Claude to refresh it.&#x27;));
+      app.appendChild(b);
+    }
+  }
+
+  const bar = el(&#x27;nav&#x27;, &#x27;secbar&#x27;); bar.setAttribute(&#x27;aria-label&#x27;, &#x27;Sections&#x27;); app.appendChild(bar);
+
+  
+  if (has(D.callouts) || has(D.kpis)) {
+    const s = el(&#x27;section&#x27;); s.id = &#x27;summary&#x27;; s.style.marginTop = &#x27;18px&#x27;; app.appendChild(s);
+    sections.push({ id: &#x27;summary&#x27;, title: &#x27;Summary&#x27; });
+    if (has(D.callouts)) {
+      const g = el(&#x27;div&#x27;, &#x27;grid&#x27;); g.style.gap = &#x27;10px&#x27;;
+      D.callouts.forEach(c =&gt; { const k = card(&#x27;callout &#x27; + (c.tone || &#x27;info&#x27;)); add(k, el(&#x27;h3&#x27;, null, c.title), el(&#x27;div&#x27;, &#x27;body&#x27;, c.body)); g.appendChild(k); });
+      s.appendChild(g);
+    }
+    if (has(D.kpis)) {
+      const k = el(&#x27;div&#x27;, &#x27;kpis&#x27;);
+      D.kpis.forEach(t =&gt; {
+        const c = card(&#x27;kpi&#x27; + (t.tone === &#x27;alert&#x27; ? &#x27; alert&#x27; : &#x27;&#x27;));
+        let value = t.value, foot = t.foot || &#x27;&#x27;;
+        if (t.countdown) { const d = daysFrom(t.countdown); value = d &gt;= 0 ? String(d) : &#x27;Passed&#x27;; foot = (d &gt;= 0 ? fmtDshort(t.countdown) : relDays(d)) + (foot ? &#x27; · &#x27; + foot : &#x27;&#x27;); }
+        add(c, el(&#x27;div&#x27;, &#x27;label&#x27;, t.label), el(&#x27;div&#x27;, &#x27;value&#x27;, value), foot ? el(&#x27;div&#x27;, &#x27;foot&#x27;, foot) : null);
+        k.appendChild(c);
+      });
+      s.appendChild(k);
+    }
+  }
+
+  
+  const C = D.commercial;
+  if (has(C)) {
+    const s = section(&#x27;commercial&#x27;, &#x27;Commercial&#x27;, C.note || &#x27;From Salesforce. Commercial dates, ARR and contracted usage come only from here.&#x27;);
+    const g = el(&#x27;div&#x27;, &#x27;grid g2&#x27;); s.appendChild(g);
+    if (has(C.facts)) {
+      const c = card(); add(c, el(&#x27;h3&#x27;, null, &#x27;Account record&#x27;));
+      const f = el(&#x27;div&#x27;, &#x27;facts stack&#x27;); f.style.marginTop = &#x27;8px&#x27;;
+      C.facts.forEach(([k, v]) =&gt; { const r = el(&#x27;div&#x27;, &#x27;row&#x27;); add(r, el(&#x27;span&#x27;, &#x27;k&#x27;, k), el(&#x27;span&#x27;, &#x27;v&#x27;, v)); f.appendChild(r); });
+      c.appendChild(f); g.appendChild(c);
+    }
+    const right = card(); let rightUsed = false;
+    if (has(C.usage)) {
+      const u = C.usage; rightUsed = true;
+      add(right, el(&#x27;h3&#x27;, null, &#x27;Contracted usage&#x27;), el(&#x27;div&#x27;, &#x27;muted small&#x27;, [u.name, u.start &amp;&amp; u.end ? fmtD(u.start) + &#x27; – &#x27; + fmtD(u.end) : &#x27;&#x27;].filter(Boolean).join(&#x27; · &#x27;)));
+      const usedPct = u.cap ? u.used / u.cap * 100 : 0, estPct = u.cap &amp;&amp; u.estimated ? u.estimated / u.cap * 100 : null;
+      const scaleMax = Math.max(100, estPct || 0, usedPct) * 1.04;
+      const m = el(&#x27;div&#x27;, &#x27;meter&#x27;); const tr = el(&#x27;div&#x27;, &#x27;track&#x27;);
+      const fill = el(&#x27;div&#x27;, &#x27;fill&#x27;); fill.style.width = (usedPct / scaleMax * 100) + &#x27;%&#x27;; tr.appendChild(fill);
+      const cap = el(&#x27;div&#x27;, &#x27;cap&#x27;); cap.style.left = (100 / scaleMax * 100) + &#x27;%&#x27;; cap.title = &#x27;Contracted cap&#x27;; tr.appendChild(cap);
+      if (estPct != null) { const e = el(&#x27;div&#x27;, &#x27;est&#x27;); e.style.left = &#x27;calc(&#x27; + (estPct / scaleMax * 100) + &#x27;% - 1px)&#x27;; e.title = &#x27;Estimated end-of-term usage&#x27;; tr.appendChild(e); }
+      m.appendChild(tr);
+      const sc = el(&#x27;div&#x27;, &#x27;scale&#x27;);
+      const lab = (txt, pct, align) =&gt; { const sp = el(&#x27;span&#x27;, null, txt); sp.style.left = pct + &#x27;%&#x27;; sp.style.transform = align === &#x27;end&#x27; ? &#x27;translateX(-100%)&#x27; : align === &#x27;mid&#x27; ? &#x27;translateX(-50%)&#x27; : &#x27;none&#x27;; sc.appendChild(sp); };
+      const capPos = 100 / scaleMax * 100, estPos = estPct != null ? estPct / scaleMax * 100 : null;
+      lab(&#x27;Used &#x27; + usedPct.toFixed(0) + &#x27;%&#x27;, 0, &#x27;start&#x27;);
+      lab(&#x27;Cap &#x27; + compact(u.cap), capPos, capPos &gt; 88 ? &#x27;end&#x27; : &#x27;mid&#x27;);
+      if (estPos != null) lab(&#x27;Est. &#x27; + estPct.toFixed(0) + &#x27;%&#x27;, estPos, estPos &gt; 88 ? &#x27;end&#x27; : &#x27;mid&#x27;);
+      m.appendChild(sc); right.appendChild(m);
+      const facts = [[&#x27;Used&#x27;, nf(u.used) + &#x27; of &#x27; + nf(u.cap) + &#x27; &#x27; + (u.unit || &#x27;orders&#x27;)]];
+      if (u.termElapsedPct != null) facts.push([&#x27;Term elapsed&#x27;, u.termElapsedPct + &#x27;%&#x27;]);
+      if (u.estimated) facts.push([&#x27;Estimated end-of-term&#x27;, nf(u.estimated)]);
+      if (u.pricePerOrder != null) facts.push([&#x27;Price per order&#x27;, &#x27;$&#x27; + u.pricePerOrder]);
+      if (u.overagePrice != null) facts.push([&#x27;Overage price&#x27;, &#x27;$&#x27; + u.overagePrice]);
+      if (u.estOverage) facts.push([&#x27;Estimated overage&#x27;, money(u.estOverage)]);
+      const f = el(&#x27;div&#x27;, &#x27;facts stack&#x27;); f.style.marginTop = &#x27;10px&#x27;;
+      facts.forEach(([k, v]) =&gt; { const r = el(&#x27;div&#x27;, &#x27;row&#x27;); add(r, el(&#x27;span&#x27;, &#x27;k&#x27;, k), el(&#x27;span&#x27;, &#x27;v&#x27;, v)); f.appendChild(r); });
+      right.appendChild(f);
+    }
+    if (has(C.flags)) {
+      rightUsed = true;
+      const h = el(&#x27;h3&#x27;, null, &#x27;Account flags&#x27;); h.style.marginTop = C.usage ? &#x27;16px&#x27; : &#x27;0&#x27;; right.appendChild(h);
+      const w = el(&#x27;div&#x27;, &#x27;chips&#x27;);
+      C.flags.forEach(fl =&gt; { const c = el(&#x27;span&#x27;, &#x27;chip&#x27;); const tone = fl.tone === &#x27;good&#x27; ? &#x27;good&#x27; : fl.tone === &#x27;warning&#x27; ? &#x27;warning&#x27; : fl.tone === &#x27;critical&#x27; ? &#x27;critical&#x27; : null; if (tone) c.appendChild(el(&#x27;span&#x27;, &#x27;dot &#x27; + tone)); add(c, document.createTextNode(fl.k + &#x27;: &#x27;), el(&#x27;b&#x27;, null, fl.v)); if (fl.note) c.title = fl.note; w.appendChild(c); });
+      right.appendChild(w);
+    }
+    if (rightUsed) g.appendChild(right);
+    if (has(C.opps)) {
+      const c = card(); c.style.marginTop = &#x27;14px&#x27;;
+      add(c, el(&#x27;h3&#x27;, null, &#x27;Opportunities&#x27;));
+      const box = el(&#x27;div&#x27;, &#x27;tablebox&#x27;); box.style.marginTop = &#x27;8px&#x27;;
+      const t = el(&#x27;table&#x27;); const tr = el(&#x27;tr&#x27;);
+      [&#x27;Opportunity&#x27;, &#x27;Type&#x27;, &#x27;Stage&#x27;, &#x27;Amount&#x27;, &#x27;Close&#x27;].forEach((h, i) =&gt; tr.appendChild(el(&#x27;th&#x27;, i &gt;= 3 ? &#x27;num&#x27; : &#x27;&#x27;, h)));
+      const th = el(&#x27;thead&#x27;); th.appendChild(tr); t.appendChild(th);
+      const tb = el(&#x27;tbody&#x27;);
+      C.opps.forEach(o =&gt; {
+        const r = el(&#x27;tr&#x27;); const n = el(&#x27;td&#x27;, null, o.name); if (o.open) n.style.fontWeight = &#x27;600&#x27;;
+        const st = el(&#x27;td&#x27;); const w = el(&#x27;span&#x27;); w.style.cssText = &#x27;display:inline-flex;align-items:center;gap:6px;white-space:nowrap&#x27;;
+        const tone = o.open ? (o.probability != null &amp;&amp; o.probability &lt; 25 ? &#x27;critical&#x27; : &#x27;warning&#x27;) : (o.won === false || /lost/i.test(o.stage) ? &#x27;critical&#x27; : &#x27;good&#x27;);
+        add(w, el(&#x27;span&#x27;, &#x27;dot &#x27; + tone), el(&#x27;span&#x27;, null, o.stage + (o.open &amp;&amp; o.probability != null ? &#x27; · &#x27; + o.probability + &#x27;%&#x27; : &#x27;&#x27;))); st.appendChild(w);
+        add(r, n, el(&#x27;td&#x27;, &#x27;sec2&#x27;, o.type || &#x27;&#x27;), st, el(&#x27;td&#x27;, &#x27;num&#x27;, o.amount != null ? money(o.amount) : &#x27;&#x27;), el(&#x27;td&#x27;, &#x27;num&#x27;, o.close || &#x27;&#x27;));
+        tb.appendChild(r);
+      });
+      t.appendChild(tb); box.appendChild(t); c.appendChild(box); s.appendChild(c);
+    }
+  }
+
+  
+  const Hh = D.health;
+  if (has(Hh)) {
+    const s = section(&#x27;health&#x27;, Hh.title || &#x27;Customer health&#x27;, Hh.note || &#x27;From Vitally. Treat CSM sentiment and pulse-check estimates as opinion, not measurement.&#x27;);
+    const g = el(&#x27;div&#x27;, &#x27;grid g2&#x27;); s.appendChild(g);
+    if (has(Hh.reach) || Hh.score != null) {
+      let tv = null;
+      if (has(Hh.reach)) tv = tableView([&#x27;Dimension&#x27;, &#x27;Score&#x27;, &#x27;Reading&#x27;], Hh.reach.map(r =&gt; [r.k, r.v + &#x27; / &#x27; + (Hh.reachMax || 5), r.note || &#x27;&#x27;]), 1);
+      const c = chartCard(has(Hh.reach) ? &#x27;REACH scores&#x27; : &#x27;Health&#x27;, has(Hh.reach) ? &#x27;Each out of &#x27; + (Hh.reachMax || 5) : null, tv);
+      if (has(Hh.reach)) { c.appendChild(hbars(Hh.reach, { max: Hh.reachMax || 5, aria: &#x27;REACH scores: &#x27; + Hh.reach.map(r =&gt; r.k + &#x27; &#x27; + r.v).join(&#x27;, &#x27;) })); c.appendChild(tv); }
+      if (Hh.score != null || Hh.summary) {
+        const p = el(&#x27;div&#x27;, &#x27;small sec2&#x27;); p.style.cssText = &#x27;margin-top:10px;padding-top:9px;border-top:1px solid var(--grid)&#x27;;
+        if (Hh.score != null) { add(p, document.createTextNode(&#x27;Health score &#x27;), el(&#x27;b&#x27;, null, Hh.score + &#x27;/&#x27; + (Hh.outOf || 10) + (Hh.category ? &#x27; - &#x27; + Hh.category : &#x27;&#x27;))); }
+        if (Hh.summary) p.appendChild(document.createTextNode((Hh.score != null ? &#x27;. &#x27; : &#x27;&#x27;) + Hh.summary));
+        c.appendChild(p);
+      }
+      g.appendChild(c);
+    }
+    if (has(Hh.pulse)) {
+      const pts = Hh.pulse.map(p =&gt; ({ v: p.v, label: fmtD(p.d), tick: fmtDshort(p.d) }));
+      const tv = tableView([&#x27;Pulse check&#x27;, Hh.pulseUnit || &#x27;Value&#x27;], Hh.pulse.map(p =&gt; [p.d, String(p.v) + (Hh.pulseSuffix || &#x27;&#x27;)]), 1);
+      const c = chartCard(Hh.pulseLabel || &#x27;Pulse-check trend&#x27;, Hh.pulseNote || null, tv);
+      c.appendChild(lineChart(pts, { allDots: true, allLabels: true, name: Hh.pulseLabel || &#x27;&#x27;, fmt: v =&gt; (Math.round(v * 10) / 10) + (Hh.pulseSuffix || &#x27;&#x27;), ref: Hh.pulseRef || null, lastColor: &#x27;--critical&#x27;, aria: (Hh.pulseLabel || &#x27;Pulse trend&#x27;) + &#x27;: &#x27; + Hh.pulse.map(p =&gt; p.d + &#x27; &#x27; + p.v).join(&#x27;, &#x27;) }));
+      c.appendChild(tv); g.appendChild(c);
+    }
+    if (has(Hh.plan)) {
+      const P = Hh.plan; const c = card();
+      add(c, el(&#x27;h3&#x27;, null, P.title || &#x27;Account plan&#x27;));
+      const meta = [P.author, P.date ? fmtD(P.date) : null].filter(Boolean).join(&#x27; · &#x27;); if (meta) c.appendChild(el(&#x27;div&#x27;, &#x27;muted small&#x27;, meta));
+      if (P.mission) { const m = el(&#x27;p&#x27;, &#x27;small&#x27;, P.mission); m.style.margin = &#x27;8px 0 0&#x27;; c.appendChild(m); }
+      if (has(P.pillars)) {
+        const e = el(&#x27;div&#x27;, &#x27;eyebrow&#x27;, &#x27;Strategic pillars&#x27;); e.style.marginTop = &#x27;12px&#x27;; c.appendChild(e);
+        P.pillars.forEach(t =&gt; { const r = el(&#x27;div&#x27;, &#x27;small sec2&#x27;); r.style.cssText = &#x27;display:flex;gap:8px;padding:3px 0&#x27;; const d = el(&#x27;span&#x27;, &#x27;dot info&#x27;); d.style.marginTop = &#x27;6px&#x27;; add(r, d, el(&#x27;span&#x27;, null, t)); c.appendChild(r); });
+      }
+      if (has(P.notes)) { const n = pairList(P.notes, &#x27;eyebrow&#x27;); n.style.marginTop = &#x27;10px&#x27;; c.appendChild(n); }
+      g.appendChild(c);
+    }
+    if (has(Hh.resolved)) { const c = card(); add(c, el(&#x27;h3&#x27;, null, &#x27;Flagged earlier, since closed&#x27;), el(&#x27;div&#x27;, &#x27;muted small&#x27;, &#x27;Cross-checked against Salesforce and Jira.&#x27;)); const l = pairList(Hh.resolved.map(r =&gt; [r.k, r.v]), &#x27;small&#x27;); l.firstChild &amp;&amp; (l.style.marginTop = &#x27;8px&#x27;); [...l.children].forEach(ch =&gt; ch.firstChild.style.fontWeight = &#x27;600&#x27;); c.appendChild(l); g.appendChild(c); }
+    if (has(Hh.cases) || has(Hh.projects)) {
+      const c = card();
+      if (has(Hh.cases)) {
+        add(c, el(&#x27;h3&#x27;, null, &#x27;Support cases&#x27;));
+        const l = el(&#x27;div&#x27;, &#x27;stack&#x27;); l.style.marginTop = &#x27;6px&#x27;;
+        Hh.cases.forEach(cs =&gt; { const r = el(&#x27;div&#x27;); const h = el(&#x27;div&#x27;); h.style.cssText = &#x27;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap&#x27;; add(h, el(&#x27;span&#x27;, &#x27;mono tiny muted&#x27;, &#x27;#&#x27; + cs.id), el(&#x27;b&#x27;, &#x27;small&#x27;, cs.title)); add(r, h, el(&#x27;div&#x27;, &#x27;small sec2&#x27;, cs.status || &#x27;&#x27;)); l.appendChild(r); });
+        c.appendChild(l);
+      }
+      if (has(Hh.projects)) {
+        const h = el(&#x27;h3&#x27;, null, &#x27;CS projects&#x27;); if (has(Hh.cases)) h.style.marginTop = &#x27;14px&#x27;; c.appendChild(h);
+        const w = el(&#x27;div&#x27;, &#x27;chips&#x27;); Hh.projects.forEach(p =&gt; { const ch = el(&#x27;span&#x27;, &#x27;chip&#x27;); add(ch, el(&#x27;span&#x27;, &#x27;dot &#x27; + (/track|complete|done/i.test(p.status || &#x27;&#x27;) ? &#x27;good&#x27; : &#x27;warning&#x27;)), document.createTextNode(p.name + (p.status ? &#x27; - &#x27; + p.status : &#x27;&#x27;))); w.appendChild(ch); }); c.appendChild(w);
+      }
+      g.appendChild(c);
+    }
+    if (has(Hh.useCase)) {
+      const c = card(); add(c, el(&#x27;h3&#x27;, null, &#x27;Use case &amp; module coverage&#x27;));
+      const l = el(&#x27;div&#x27;, &#x27;stack&#x27;); l.style.marginTop = &#x27;6px&#x27;;
+      Hh.useCase.forEach(gp =&gt; { const r = el(&#x27;div&#x27;); add(r, el(&#x27;div&#x27;, &#x27;eyebrow&#x27;, gp.group)); const w = el(&#x27;div&#x27;, &#x27;chips&#x27;); w.style.marginTop = &#x27;5px&#x27;; gp.items.forEach(([n, on]) =&gt; { const ch = el(&#x27;span&#x27;, &#x27;chip&#x27; + (on ? &#x27;&#x27; : &#x27; off&#x27;)); add(ch, el(&#x27;span&#x27;, &#x27;dot&#x27; + (on ? &#x27; good&#x27; : &#x27;&#x27;)), document.createTextNode(n)); w.appendChild(ch); }); r.appendChild(w); l.appendChild(r); });
+      c.appendChild(l); g.appendChild(c);
+    }
+    if (has(Hh.gaps)) { const c = card(&#x27;callout warning&#x27;); c.style.marginTop = &#x27;14px&#x27;; add(c, el(&#x27;h3&#x27;, null, &#x27;Data gaps in the CS record&#x27;)); const l = pairList(Hh.gaps.map(x =&gt; [x.k, x.v]), &#x27;mono small&#x27;); l.style.marginTop = &#x27;6px&#x27;; c.appendChild(l); s.appendChild(c); }
+  }
+
+  
+  if (has(D.milestones)) {
+    const s = section(&#x27;milestones&#x27;, &#x27;Milestones&#x27;, D.milestonesNote || &#x27;Countdowns are calculated live from today.&#x27;);
+    const c = card(); const l = el(&#x27;div&#x27;, &#x27;stack&#x27;);
+    D.milestones.slice().sort((a, b) =&gt; a.date.localeCompare(b.date)).forEach(m =&gt; {
+      const d = daysFrom(m.date); const r = el(&#x27;div&#x27;, &#x27;tl-row&#x27; + (d &lt; 0 ? &#x27; past&#x27; : &#x27;&#x27;));
+      const left = el(&#x27;div&#x27;); add(left, el(&#x27;div&#x27;, &#x27;when&#x27;, fmtD(m.date)), el(&#x27;div&#x27;, &#x27;rel&#x27;, relDays(d)));
+      const tone = m.risk === &#x27;high&#x27; ? &#x27;critical&#x27; : m.risk === &#x27;medium&#x27; ? &#x27;warning&#x27; : m.risk === &#x27;done&#x27; ? &#x27;good&#x27; : m.risk === &#x27;low&#x27; ? &#x27;good&#x27; : &#x27;info&#x27;;
+      const mid = el(&#x27;div&#x27;); const dot = el(&#x27;span&#x27;, &#x27;dot &#x27; + tone); dot.style.marginTop = &#x27;5px&#x27;; mid.appendChild(dot);
+      const right = el(&#x27;div&#x27;); add(right, el(&#x27;b&#x27;, null, m.label)); if (m.detail) right.appendChild(el(&#x27;div&#x27;, &#x27;small sec2&#x27;, m.detail));
+      add(r, left, mid, right); l.appendChild(r);
+    });
+    c.appendChild(l); s.appendChild(c);
+  }
+
+  
+  const V = D.volume;
+  if (has(V) &amp;&amp; (has(V.terms) || has(V.months) || has(V.forecast))) {
+    const s = section(&#x27;volume&#x27;, V.title || &#x27;Order volume&#x27;, V.note || null);
+    if (has(V.terms)) {
+      const T = [...V.terms].sort((a, b) =&gt; (a.start &lt; b.start ? -1 : 1));
+      const tv0 = tableView([&#x27;Contract term&#x27;, &#x27;Start&#x27;, &#x27;End&#x27;, &#x27;Orders used&#x27;, &#x27;Cap&#x27;, &#x27;Usage&#x27;], T.map(t =&gt; [t.name + (t.active ? &#x27; (current)&#x27; : &#x27;&#x27;), fmtD(t.start), fmtD(t.end), nf(t.used), t.cap ? nf(t.cap) : &#x27;&#x27;, t.cap ? Math.round(t.used / t.cap * 100) + &#x27;%&#x27; : &#x27;&#x27;]), 3);
+      const c0 = chartCard(V.termsTitle || &#x27;Orders per contract term&#x27;, V.termsSub || &#x27;Salesforce contracted usage. The current term is still running.&#x27;, tv0);
+      c0.appendChild(columns(T.map(t =&gt; ({ n: t.used, label: t.start.slice(0, 4) + &#x27;–&#x27; + t.end.slice(2, 4) + (t.active ? &#x27; (now)&#x27; : &#x27;&#x27;) })), { name: &#x27;orders used&#x27;, aria: &#x27;Orders used per contract term: &#x27; + T.map(t =&gt; t.name + &#x27; &#x27; + t.used).join(&#x27;, &#x27;) }));
+      c0.appendChild(tv0); s.appendChild(c0);
+    }
+    const rows = V.months || []; const tot = r =&gt; (r.done || 0) + (r.rejected || 0) + (r.cancelled || 0) + (r.open || 0);
+    if (rows.length) {
+    const keys = [[&#x27;done&#x27;, &#x27;--series-1&#x27;, &#x27;completed&#x27;], [&#x27;rejected&#x27;, &#x27;--series-2&#x27;, &#x27;rejected&#x27;]];
+    const tv1 = tableView([&#x27;Month&#x27;, &#x27;Completed&#x27;, &#x27;Rejected&#x27;, &#x27;Cancelled&#x27;, &#x27;In flight&#x27;, &#x27;Total&#x27;], rows.map(r =&gt; [ymLabel(r.ym) + (r.partial ? &#x27; (partial)&#x27; : &#x27;&#x27;), nf(r.done || 0), nf(r.rejected || 0), nf(r.cancelled || 0), nf(r.open || 0), nf(tot(r))]));
+    const c1 = chartCard(&#x27;Monthly orders: completed vs rejected&#x27;, V.sub || null, tv1);
+    c1.appendChild(legend([[&#x27;Completed&#x27;, &#x27;--series-1&#x27;], [&#x27;Rejected&#x27;, &#x27;--series-2&#x27;]]));
+    c1.appendChild(stackedColumns(rows, keys, { aria: &#x27;Monthly orders, completed and rejected, &#x27; + ymLabel(rows[0].ym) + &#x27; to &#x27; + ymLabel(rows[rows.length - 1].ym), foot: rows.some(r =&gt; r.partial) ? &#x27;Faded bars are partial months.&#x27; : null, extraTip: r =&gt; [{ color: &#x27;--ink-3&#x27;, value: nf(r.cancelled || 0), name: &#x27;cancelled&#x27; }] }));
+    c1.appendChild(tv1); s.appendChild(c1);
+    }
+    const g = el(&#x27;div&#x27;, &#x27;grid g2&#x27;); g.style.marginTop = &#x27;14px&#x27;; s.appendChild(g);
+    const rate = rows.filter(r =&gt; tot(r) &gt; 0).map(r =&gt; ({ v: (r.rejected || 0) / tot(r) * 100, label: ymLabel(r.ym), tick: ymLabel(r.ym) }));
+    if (rate.length &gt; 1) {
+      const tv2 = tableView([&#x27;Month&#x27;, &#x27;Rejected&#x27;, &#x27;Total&#x27;, &#x27;Rate&#x27;], rows.filter(r =&gt; tot(r) &gt; 0).map(r =&gt; [ymLabel(r.ym), nf(r.rejected || 0), nf(tot(r)), ((r.rejected || 0) / tot(r) * 100).toFixed(1) + &#x27;%&#x27;]));
+      const c2 = chartCard(&#x27;Rejection rate&#x27;, &#x27;Rejected as a share of orders created that month&#x27;, tv2);
+      c2.appendChild(lineChart(rate, { name: &#x27;rejected&#x27;, fmt: v =&gt; v.toFixed(1) + &#x27;%&#x27;, aria: &#x27;Monthly rejection rate&#x27; }));
+      c2.appendChild(tv2); g.appendChild(c2);
+    }
+    if (has(V.forecast) &amp;&amp; has(V.forecast.points)) {
+      const F = V.forecast;
+      const tv3 = tableView([&#x27;Period&#x27;, &#x27;Forecast&#x27;, F.reference ? &#x27;vs &#x27; + F.reference.label : &#x27;&#x27;], F.points.map(p =&gt; [p.label, nf(p.n), F.reference ? (p.n / F.reference.n).toFixed(1) + &#x27;×&#x27; : &#x27;&#x27;]));
+      const c3 = chartCard(F.title || &#x27;Customer forecast&#x27;, F.sub || null, tv3);
+      c3.appendChild(columns(F.points, { name: &#x27;forecast orders&#x27;, ref: F.reference ? { n: F.reference.n, label: F.reference.label } : null, aria: (F.title || &#x27;Forecast&#x27;) + &#x27;: &#x27; + F.points.map(p =&gt; p.label + &#x27; &#x27; + p.n).join(&#x27;, &#x27;), foot: F.foot || null }));
+      c3.appendChild(tv3); g.appendChild(c3);
+    }
+    if (has(V.staging)) {
+      const pts = V.staging.map(p =&gt; ({ v: p.n, label: ymLabel(p.ym), tick: ymLabel(p.ym) }));
+      const tv4 = tableView([&#x27;Month&#x27;, &#x27;Orders&#x27;], V.staging.map(p =&gt; [ymLabel(p.ym) + (p.partial ? &#x27; (partial)&#x27; : &#x27;&#x27;), nf(p.n)]));
+      const c4 = chartCard(V.stagingTitle || &#x27;Staging activity&#x27;, V.stagingSub || &#x27;Orders created on the staging merchant&#x27;, tv4);
+      c4.appendChild(lineChart(pts, { name: &#x27;orders&#x27;, aria: &#x27;Monthly staging orders&#x27; })); c4.appendChild(tv4); g.appendChild(c4);
+    }
+  }
+
+  
+  if (has(D.projects)) {
+    const s = section(&#x27;projects&#x27;, &#x27;Projects &amp; workstreams&#x27;, D.projectsNote || null);
+    const g = el(&#x27;div&#x27;, &#x27;grid g3&#x27;); s.appendChild(g);
+    D.projects.forEach(p =&gt; {
+      const c = card(); const h = el(&#x27;div&#x27;); h.style.cssText = &#x27;display:flex;align-items:center;gap:8px&#x27;;
+      add(h, el(&#x27;span&#x27;, &#x27;dot &#x27; + (p.health || &#x27;info&#x27;)), el(&#x27;h3&#x27;, null, p.name)); c.appendChild(h);
+      if (p.status) { const st = el(&#x27;div&#x27;, &#x27;small sec2&#x27;, p.status); st.style.cssText = &#x27;font-weight:600;margin:3px 0 8px&#x27;; c.appendChild(st); }
+      if (p.summary) { const sm = el(&#x27;div&#x27;, &#x27;small&#x27;, p.summary); sm.style.marginBottom = &#x27;6px&#x27;; c.appendChild(sm); }
+      if (p.detail) c.appendChild(el(&#x27;div&#x27;, &#x27;small sec2&#x27;, p.detail));
+      if (p.owner) { const o = el(&#x27;div&#x27;, &#x27;tiny muted&#x27;, &#x27;Owner: &#x27; + p.owner); o.style.marginTop = &#x27;8px&#x27;; c.appendChild(o); }
+      if (has(p.jira)) { const w = el(&#x27;div&#x27;, &#x27;chips&#x27;); w.style.marginTop = &#x27;8px&#x27;; p.jira.forEach(k =&gt; { const a = el(&#x27;a&#x27;, &#x27;chip mono&#x27;, k); a.href = (M.jiraBase || &#x27;#&#x27;) + k; a.target = &#x27;_blank&#x27;; a.rel = &#x27;noopener&#x27;; w.appendChild(a); }); c.appendChild(w); }
+      g.appendChild(c);
+    });
+  }
+
+  
+  const J = D.jira;
+  if (has(J) &amp;&amp; has(J.issues)) {
+    const s = section(&#x27;jira&#x27;, &#x27;Jira&#x27;, J.note || (&#x27;Issues matching &#x27; + (J.query || &#x27;the client name&#x27;) + (J.pulled ? &#x27;, pulled &#x27; + fmtD(J.pulled) : &#x27;&#x27;) + &#x27;. Defaults to open and incomplete.&#x27;));
+    const ROWS = J.issues.map(i =&gt; Object.assign({}, i, { isOpen: i.cat !== &#x27;done&#x27; }));
+    const uniq = k =&gt; [...new Set(ROWS.map(r =&gt; r[k]).filter(Boolean))].sort();
+    const fc = card(); fc.style.padding = &#x27;12px 14px&#x27;; s.appendChild(fc);
+    const fl = el(&#x27;div&#x27;, &#x27;filters&#x27;); fc.appendChild(fl);
+    function sel(id, label, opts) {
+      const l = el(&#x27;label&#x27;); l.htmlFor = id; l.appendChild(document.createTextNode(label));
+      const sl = el(&#x27;select&#x27;); sl.id = id; opts.forEach(([v, t]) =&gt; { const o = el(&#x27;option&#x27;, null, t); o.value = v; sl.appendChild(o); });
+      l.appendChild(sl); fl.appendChild(l); return sl;
+    }
+    const fStatus = sel(&#x27;jf-status&#x27;, &#x27;Status&#x27;, [[&#x27;__open&#x27;, &#x27;Open / incomplete&#x27;], [&#x27;__all&#x27;, &#x27;All statuses&#x27;]].concat(uniq(&#x27;status&#x27;).map(v =&gt; [v, v])));
+    const fStream = sel(&#x27;jf-stream&#x27;, &#x27;Workstream&#x27;, [[&#x27;__all&#x27;, &#x27;All workstreams&#x27;]].concat(uniq(&#x27;workstream&#x27;).map(v =&gt; [v, v])));
+    const fType = sel(&#x27;jf-type&#x27;, &#x27;Type&#x27;, [[&#x27;__all&#x27;, &#x27;All types&#x27;]].concat(uniq(&#x27;type&#x27;).map(v =&gt; [v, v])));
+    const fRel = sel(&#x27;jf-rel&#x27;, &#x27;Relevance&#x27;, [[&#x27;__all&#x27;, &#x27;All&#x27;], [&#x27;core&#x27;, &#x27;Core: about this client&#x27;], [&#x27;peripheral&#x27;, &#x27;Peripheral: passing mention&#x27;]]);
+    const fAsg = sel(&#x27;jf-asg&#x27;, &#x27;Assignee&#x27;, [[&#x27;__all&#x27;, &#x27;All assignees&#x27;], [&#x27;__none&#x27;, &#x27;Unassigned only&#x27;]].concat(uniq(&#x27;assignee&#x27;).map(v =&gt; [v, v])));
+    const ql = el(&#x27;label&#x27;, &#x27;grow&#x27;); ql.htmlFor = &#x27;jf-q&#x27;; ql.appendChild(document.createTextNode(&#x27;Search&#x27;));
+    const fQ = el(&#x27;input&#x27;); fQ.id = &#x27;jf-q&#x27;; fQ.type = &#x27;search&#x27;; fQ.placeholder = &#x27;Key or summary&#x27;; ql.appendChild(fQ); fl.appendChild(ql);
+    const reset = el(&#x27;button&#x27;, &#x27;btn&#x27;, &#x27;Reset&#x27;); reset.type = &#x27;button&#x27;; fl.appendChild(reset);
+    const count = el(&#x27;div&#x27;, &#x27;muted small&#x27;); count.style.marginTop = &#x27;10px&#x27;; fc.appendChild(count);
+    const tc = card(); tc.style.cssText = &#x27;padding:0;margin-top:10px&#x27;; s.appendChild(tc);
+    const box = el(&#x27;div&#x27;, &#x27;tablebox&#x27;); box.style.maxHeight = &#x27;640px&#x27;; box.style.overflowY = &#x27;auto&#x27;; tc.appendChild(box);
+    const t = el(&#x27;table&#x27;); box.appendChild(t);
+    const COLS = [[&#x27;key&#x27;, &#x27;Key&#x27;], [&#x27;summary&#x27;, &#x27;Summary&#x27;], [&#x27;status&#x27;, &#x27;Status&#x27;], [&#x27;type&#x27;, &#x27;Type&#x27;], [&#x27;priority&#x27;, &#x27;Priority&#x27;], [&#x27;assignee&#x27;, &#x27;Assignee&#x27;], [&#x27;workstream&#x27;, &#x27;Workstream&#x27;], [&#x27;updated&#x27;, &#x27;Updated&#x27;]];
+    const thead = el(&#x27;thead&#x27;); const hr = el(&#x27;tr&#x27;);
+    let sortKey = &#x27;updated&#x27;, sortDir = -1;
+    COLS.forEach(([k, label]) =&gt; { const th = el(&#x27;th&#x27;, &#x27;sortable&#x27; + (k === &#x27;updated&#x27; ? &#x27; num&#x27; : &#x27;&#x27;), label); th.tabIndex = 0; const go = () =&gt; { if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = 1; } render(); }; th.addEventListener(&#x27;click&#x27;, go); th.addEventListener(&#x27;keydown&#x27;, e =&gt; { if (e.key === &#x27;Enter&#x27;) go(); }); hr.appendChild(th); });
+    thead.appendChild(hr); t.appendChild(thead);
+    const tbody = el(&#x27;tbody&#x27;); t.appendChild(tbody);
+    const saved = store.get(&#x27;jira&#x27;) || {};
+    const ctrls = { status: fStatus, stream: fStream, type: fType, rel: fRel, asg: fAsg };
+    Object.entries(ctrls).forEach(([k, c]) =&gt; { if (saved[k] &amp;&amp; [...c.options].some(o =&gt; o.value === saved[k])) c.value = saved[k]; });
+    if (typeof saved.q === &#x27;string&#x27;) fQ.value = saved.q;
+    function render() {
+      store.set(&#x27;jira&#x27;, { status: fStatus.value, stream: fStream.value, type: fType.value, rel: fRel.value, asg: fAsg.value, q: fQ.value });
+      const q = fQ.value.trim().toLowerCase();
+      const rows = ROWS.filter(r =&gt; {
+        if (fStatus.value === &#x27;__open&#x27;) { if (!r.isOpen) return false; } else if (fStatus.value !== &#x27;__all&#x27; &amp;&amp; r.status !== fStatus.value) return false;
+        if (fStream.value !== &#x27;__all&#x27; &amp;&amp; r.workstream !== fStream.value) return false;
+        if (fType.value !== &#x27;__all&#x27; &amp;&amp; r.type !== fType.value) return false;
+        if (fRel.value !== &#x27;__all&#x27; &amp;&amp; r.relevance !== fRel.value) return false;
+        if (fAsg.value === &#x27;__none&#x27;) { if (r.assignee) return false; } else if (fAsg.value !== &#x27;__all&#x27; &amp;&amp; r.assignee !== fAsg.value) return false;
+        if (q &amp;&amp; !((r.key || &#x27;&#x27;).toLowerCase().includes(q) || (r.summary || &#x27;&#x27;).toLowerCase().includes(q))) return false;
+        return true;
+      }).sort((a, b) =&gt; { const x = a[sortKey] || &#x27;&#x27;, y = b[sortKey] || &#x27;&#x27;; return x &lt; y ? -sortDir : x &gt; y ? sortDir : 0; });
+      tbody.textContent = &#x27;&#x27;;
+      rows.forEach(r =&gt; {
+        const tr = el(&#x27;tr&#x27;);
+        const kd = el(&#x27;td&#x27;); const a = el(&#x27;a&#x27;, &#x27;jkey&#x27;, r.key); a.href = (M.jiraBase || &#x27;#&#x27;) + r.key; a.target = &#x27;_blank&#x27;; a.rel = &#x27;noopener&#x27;; kd.appendChild(a);
+        if (r.relevance === &#x27;peripheral&#x27;) kd.appendChild(el(&#x27;span&#x27;, &#x27;tag-peripheral&#x27;, &#x27;peripheral&#x27;));
+        const sd = el(&#x27;td&#x27;, null, r.summary); sd.style.minWidth = &#x27;240px&#x27;;
+        const st = el(&#x27;td&#x27;); st.appendChild(el(&#x27;span&#x27;, &#x27;lozenge &#x27; + (r.cat || &#x27;new&#x27;), r.status));
+        const pr = el(&#x27;td&#x27;, null, r.priority || &#x27;&#x27;); if (/high|highest|critical|blocker/i.test(r.priority || &#x27;&#x27;)) pr.style.fontWeight = &#x27;600&#x27;;
+        const as = el(&#x27;td&#x27;, r.assignee ? &#x27;&#x27; : &#x27;muted&#x27;, r.assignee || &#x27;Unassigned&#x27;);
+        const up = el(&#x27;td&#x27;, &#x27;num&#x27;, r.updated || &#x27;&#x27;); up.style.whiteSpace = &#x27;nowrap&#x27;;
+        add(tr, kd, sd, st, el(&#x27;td&#x27;, &#x27;sec2&#x27;, r.type || &#x27;&#x27;), pr, as, el(&#x27;td&#x27;, &#x27;sec2&#x27;, r.workstream || &#x27;&#x27;), up);
+        tbody.appendChild(tr);
+      });
+      const open = rows.filter(r =&gt; r.isOpen).length, un = rows.filter(r =&gt; !r.assignee).length, hi = rows.filter(r =&gt; /high|highest|critical|blocker/i.test(r.priority || &#x27;&#x27;)).length;
+      count.textContent = &#x27;Showing &#x27; + rows.length + &#x27; of &#x27; + ROWS.length + &#x27; · &#x27; + open + &#x27; open · &#x27; + un + &#x27; unassigned · &#x27; + hi + &#x27; high priority&#x27; + (J.totals &amp;&amp; J.totals.matched ? &#x27; · &#x27; + J.totals.matched + &#x27; matched in Jira in total&#x27; : &#x27;&#x27;);
+    }
+    [fStatus, fStream, fType, fRel, fAsg].forEach(c =&gt; c.addEventListener(&#x27;change&#x27;, render));
+    fQ.addEventListener(&#x27;input&#x27;, render);
+    reset.addEventListener(&#x27;click&#x27;, () =&gt; { fStatus.value = &#x27;__open&#x27;; [fStream, fType, fRel, fAsg].forEach(c =&gt; c.value = &#x27;__all&#x27;); fQ.value = &#x27;&#x27;; sortKey = &#x27;updated&#x27;; sortDir = -1; render(); });
+    render();
+  }
+
+  
+  if (has(D.risks)) {
+    const order = { critical: 0, serious: 1, warning: 2 };
+    const LBL = { critical: &#x27;Critical&#x27;, serious: &#x27;Serious&#x27;, warning: &#x27;Watch&#x27; };
+    const s = section(&#x27;risks&#x27;, &#x27;Risks &amp; open questions&#x27;, D.risksNote || &#x27;Most severe first, each with its evidence and a next action.&#x27;);
+    const g = el(&#x27;div&#x27;, &#x27;grid&#x27;); g.style.gap = &#x27;10px&#x27;; s.appendChild(g);
+    D.risks.slice().sort((a, b) =&gt; (order[a.sev] ?? 3) - (order[b.sev] ?? 3)).forEach(r =&gt; {
+      const c = card(&#x27;callout &#x27; + (r.sev || &#x27;warning&#x27;));
+      const tag = el(&#x27;div&#x27;, &#x27;sev&#x27;); add(tag, el(&#x27;span&#x27;, &#x27;dot &#x27; + (r.sev || &#x27;warning&#x27;)), document.createTextNode(LBL[r.sev] || &#x27;Watch&#x27;));
+      if (has(r.sources)) tag.appendChild(el(&#x27;span&#x27;, null, &#x27; · &#x27; + r.sources.join(&#x27;, &#x27;)));
+      const h = el(&#x27;h3&#x27;, null, r.title); h.style.margin = &#x27;4px 0 5px&#x27;;
+      add(c, tag, h, el(&#x27;div&#x27;, &#x27;body&#x27;, r.detail));
+      if (r.action) { const a = el(&#x27;div&#x27;, &#x27;small&#x27;); a.style.marginTop = &#x27;7px&#x27;; add(a, el(&#x27;b&#x27;, null, &#x27;Next: &#x27;), document.createTextNode(r.action)); c.appendChild(a); }
+      g.appendChild(c);
+    });
+  }
+
+  
+  if (has(D.people)) {
+    const s = section(&#x27;people&#x27;, &#x27;People&#x27;, D.peopleNote || &#x27;Stale records are tagged where they still appear in live systems.&#x27;);
+    const g = el(&#x27;div&#x27;, &#x27;grid g3&#x27;); s.appendChild(g);
+    D.people.forEach(grp =&gt; {
+      const c = card(); add(c, el(&#x27;h3&#x27;, null, grp.group));
+      const l = el(&#x27;div&#x27;, &#x27;stack&#x27;); l.style.marginTop = &#x27;6px&#x27;;
+      grp.people.forEach(p =&gt; {
+        const r = el(&#x27;div&#x27;); const n = el(&#x27;div&#x27;); n.style.cssText = &#x27;display:flex;align-items:center;gap:7px;flex-wrap:wrap&#x27;;
+        add(n, el(&#x27;b&#x27;, &#x27;small&#x27;, p.name)); if (p.stale) n.appendChild(el(&#x27;span&#x27;, &#x27;stale-tag&#x27;, &#x27;stale&#x27;));
+        add(r, n, el(&#x27;div&#x27;, &#x27;small sec2&#x27;, p.role || &#x27;&#x27;));
+        if (p.email) r.appendChild(el(&#x27;div&#x27;, &#x27;email&#x27;, p.email));
+        if (p.note) { const nt = el(&#x27;div&#x27;, &#x27;tiny muted&#x27;, p.note); nt.style.marginTop = &#x27;2px&#x27;; r.appendChild(nt); }
+        l.appendChild(r);
+      });
+      c.appendChild(l); g.appendChild(c);
+    });
+  }
+
+  
+  if (has(D.sources)) {
+    const s = section(&#x27;sources&#x27;, &#x27;Sources &amp; gaps&#x27;, &#x27;What each figure rests on, and what could not be checked.&#x27;);
+    const c = card(); c.style.padding = &#x27;0&#x27;; const box = el(&#x27;div&#x27;, &#x27;tablebox&#x27;); c.appendChild(box); s.appendChild(c);
+    const t = el(&#x27;table&#x27;); const tr = el(&#x27;tr&#x27;); [&#x27;Source&#x27;, &#x27;State&#x27;, &#x27;What was used&#x27;, &#x27;Gap&#x27;].forEach(h =&gt; tr.appendChild(el(&#x27;th&#x27;, null, h)));
+    const th = el(&#x27;thead&#x27;); th.appendChild(tr); t.appendChild(th);
+    const tb = el(&#x27;tbody&#x27;); const LBL = { live: [&#x27;Live&#x27;, &#x27;good&#x27;], partial: [&#x27;Partial&#x27;, &#x27;warning&#x27;], missing: [&#x27;Not reached&#x27;, &#x27;critical&#x27;] };
+    D.sources.forEach(src =&gt; {
+      const r = el(&#x27;tr&#x27;); const st = el(&#x27;td&#x27;); const w = el(&#x27;span&#x27;); w.style.cssText = &#x27;display:inline-flex;align-items:center;gap:6px;white-space:nowrap&#x27;;
+      const L = LBL[src.status] || LBL.partial; add(w, el(&#x27;span&#x27;, &#x27;dot &#x27; + L[1]), el(&#x27;span&#x27;, null, L[0])); st.appendChild(w);
+      add(r, el(&#x27;td&#x27;, null, src.name), st, el(&#x27;td&#x27;, &#x27;sec2&#x27;, src.detail || &#x27;&#x27;), el(&#x27;td&#x27;, src.gap ? &#x27;sec2&#x27; : &#x27;muted&#x27;, src.gap || &#x27;-&#x27;));
+      tb.appendChild(r);
+    });
+    t.appendChild(tb); box.appendChild(t);
+  }
+
+  
+  const ft = el(&#x27;footer&#x27;); ft.textContent = &#x27;Built by the client-account-dashboard skill&#x27; + (M.asOf ? &#x27; · data as of &#x27; + fmtD(M.asOf) : &#x27;&#x27;) + &#x27;.&#x27;;
+  app.appendChild(ft);
+  sections.forEach(sx =&gt; { const a = el(&#x27;a&#x27;, null, sx.title); a.href = &#x27;#&#x27; + sx.id; bar.appendChild(a); });
+  if (sections.length &lt; 2) bar.hidden = true;
+})();
+
+&lt;/script&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;
+"></iframe></div>
+<footer>Built by Meira Puterman with Claude.</footer>
+</div>
+<script>
+const f = document.getElementById('demo');
+const fit = () => { try { f.style.height = f.contentDocument.documentElement.scrollHeight + 'px'; } catch (e) {} };
+f.addEventListener('load', () => { fit(); new ResizeObserver(fit).observe(f.contentDocument.body); });
+</script>
+</body>
+</html>
